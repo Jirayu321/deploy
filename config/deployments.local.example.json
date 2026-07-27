@@ -1,0 +1,311 @@
+{
+    "defaults":  {
+                     "registry":  "ghcr.io/system-you",
+                     "buildMode":  "local",
+                     "deploymentMode":  "manual",
+                     "pullBeforeBuild":  true,
+                     "requireCleanWorkingTree":  false,
+                     "dockerBuildArgs":  [
+
+                                         ],
+                     "dockerBuildTarget":  "",
+                     "platform":  "linux/amd64",
+                     "discordNotifications":  true,
+                     "updateCheck":  {
+                                         "enabled":  true,
+                                         "notifyDiscord":  true,
+                                         "notifyCooldownMinutes":  180
+                                     },
+                     "autoDeploy":  {
+                                        "enabled":  false,
+                                        "allowProd":  false,
+                                        "requireCleanWorkingTree":  true
+                                    },
+                     "cleanupPolicy":  {
+                                           "localBuilderPrune":  true,
+                                           "builderPruneUntil":  "24h",
+                                           "keepLocalImageVersions":  3,
+                                           "remoteImagePrune":  false,
+                                           "remoteImagePruneUntil":  "168h"
+                                       }
+                 },
+    "projects":  [
+                     {
+                         "id":  "bbbattery-backend-prod",
+                         "group":  "bbbattery",
+                         "environment":  "prod",
+                         "name":  "BBBattery Backend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/bbbattery/bbbattery-backend",
+                         "repo":  "https://github.com/System-you/bbbattery-backend.git",
+                         "branch":  "master",
+                         "image":  "ghcr.io/system-you/bbbattery-backend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "bbbattery_bbbattery-backend",
+                         "domainHealthCheckUrls":  [
+                                                       "https://bbbattery-backend.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3035/"
+                                                   ]
+                     },
+                     {
+                         "id":  "bbbattery-frontend-prod",
+                         "group":  "bbbattery",
+                         "environment":  "prod",
+                         "name":  "BBBattery Frontend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/bbbattery/bbbattery-frontend",
+                         "repo":  "https://github.com/System-you/bbbattery-frontend.git",
+                         "branch":  "master",
+                         "image":  "ghcr.io/system-you/bbbattery-frontend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "bbbattery_bbbattery-frontend",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_BBB_BACKEND_API_KEY=env:NEXT_PUBLIC_BBB_BACKEND_API_KEY",
+                                                 "NEXT_PUBLIC_APP_VERSION=env:NEXT_PUBLIC_APP_VERSION"
+                                             ],
+                         "domainHealthCheckUrls":  [
+                                                       "https://bbbattery-backoffice.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3036/"
+                                                   ]
+                     },
+                     {
+                         "id":  "bbbattery-backend-uat",
+                         "group":  "bbbattery",
+                         "environment":  "uat",
+                         "name":  "BBBattery Backend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/bbbattery/bbbattery-backend",
+                         "repo":  "https://github.com/System-you/bbbattery-backend.git",
+                         "branch":  "master",
+                         "image":  "ghcr.io/system-you/bbbattery-backend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "bbbattery-uat_bbbattery-backend-uat",
+                         "domainHealthCheckUrls":  [
+
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+
+                                                   ],
+                         "disabled":  true,
+                         "disabledReason":  "Swarm service/domain for BBBattery UAT is not present yet."
+                     },
+                     {
+                         "id":  "bbbattery-frontend-uat",
+                         "group":  "bbbattery",
+                         "environment":  "uat",
+                         "name":  "BBBattery Frontend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/bbbattery/bbbattery-frontend",
+                         "repo":  "https://github.com/System-you/bbbattery-frontend.git",
+                         "branch":  "master",
+                         "image":  "ghcr.io/system-you/bbbattery-frontend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "bbbattery-uat_bbbattery-frontend-uat",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_BBB_BACKEND_API_KEY=env:NEXT_PUBLIC_BBB_BACKEND_API_KEY",
+                                                 "NEXT_PUBLIC_APP_VERSION=env:NEXT_PUBLIC_APP_VERSION"
+                                             ],
+                         "domainHealthCheckUrls":  [
+
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+
+                                                   ],
+                         "disabled":  true,
+                         "disabledReason":  "Swarm service/domain for BBBattery UAT is not present yet."
+                     },
+                     {
+                         "id":  "ngn-network-backend-prod",
+                         "group":  "ngn-network",
+                         "environment":  "prod",
+                         "name":  "NGN Network Backend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/ngn-network/ngn-network-backend",
+                         "repo":  "https://github.com/System-you/ngn-network-backend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/ngn-network-backend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "ngn-network_ngn-network-backend",
+                         "domainHealthCheckUrls":  [
+                                                       "https://ngn-network-backend.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3096/"
+                                                   ]
+                     },
+                     {
+                         "id":  "ngn-network-frontend-prod",
+                         "group":  "ngn-network",
+                         "environment":  "prod",
+                         "name":  "NGN Network Frontend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/ngn-network/ngn-network-frontend",
+                         "repo":  "https://github.com/System-you/ngn-network-frontend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/ngn-network-frontend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "ngn-network_ngn-network-frontend",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_API_ENDPOINT=env:NEXT_PUBLIC_API_ENDPOINT"
+                                             ],
+                         "domainHealthCheckUrls":  [
+                                                       "https://ngn-network.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3095/"
+                                                   ]
+                     },
+                     {
+                         "id":  "ngn-network-backend-uat",
+                         "group":  "ngn-network",
+                         "environment":  "uat",
+                         "name":  "NGN Network Backend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/ngn-network/ngn-network-backend",
+                         "repo":  "https://github.com/System-you/ngn-network-backend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/ngn-network-backend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "ngn-network-uat_ngn-network-backend-uat",
+                         "domainHealthCheckUrls":  [
+                                                       "https://ngn-network-backend-uat.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3098/"
+                                                   ]
+                     },
+                     {
+                         "id":  "ngn-network-frontend-uat",
+                         "group":  "ngn-network",
+                         "environment":  "uat",
+                         "name":  "NGN Network Frontend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/ngn-network/ngn-network-frontend",
+                         "repo":  "https://github.com/System-you/ngn-network-frontend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/ngn-network-frontend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "ngn-network-uat_ngn-network-frontend-uat",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_API_ENDPOINT=env:NEXT_PUBLIC_API_ENDPOINT"
+                                             ],
+                         "domainHealthCheckUrls":  [
+                                                       "https://ngn-network-uat.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3097/"
+                                                   ]
+                     },
+                     {
+                         "id":  "intouch-backend-uat",
+                         "group":  "intouch",
+                         "environment":  "uat",
+                         "name":  "Intouch Backend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/Intouch/Intouch-backend",
+                         "repo":  "https://github.com/System-you/Intouch-backend.git",
+                         "branch":  "main-uat",
+                         "image":  "ghcr.io/system-you/intouch-backend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "intouch-uat_intouch-backend-uat",
+                         "domainHealthCheckUrls":  [
+
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://192.168.1.7:3023/"
+                                                   ],
+                         "autoDeploy":  {
+                                            "enabled":  false
+                                        }
+                     },
+                     {
+                         "id":  "intouch-frontend-uat",
+                         "group":  "intouch",
+                         "environment":  "uat",
+                         "name":  "Intouch Frontend UAT",
+                         "localPath":  "C:/Users/User/Documents/work/Intouch/Intouch-frontend",
+                         "repo":  "https://github.com/System-you/Intouch-frontend.git",
+                         "branch":  "main-uat",
+                         "image":  "ghcr.io/system-you/intouch-frontend",
+                         "tagPrefix":  "uat-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "intouch-uat_intouch-frontend-uat",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend-uat.appsystemyou.com",
+                                                 "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
+                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting1.appsystemyou.com/api/reports/intouch/uat",
+                                                 "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
+                                             ],
+                         "domainHealthCheckUrls":  [
+                                                       "https://intouch-uat.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3022/",
+                                                       "http://192.168.1.7:3022/"
+                                                   ]
+                     },
+                     {
+                         "id":  "intouch-backend-prod",
+                         "group":  "intouch",
+                         "environment":  "prod",
+                         "name":  "Intouch Backend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/Intouch/Intouch-backend",
+                         "repo":  "https://github.com/System-you/Intouch-backend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/intouch-backend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "intouch_intouch-backend",
+                         "domainHealthCheckUrls":  [
+                                                       "https://intouch-backend.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://192.168.1.7:3025/"
+                                                   ],
+                         "autoDeploy":  {
+                                            "enabled":  false
+                                        }
+                     },
+                     {
+                         "id":  "intouch-frontend-prod",
+                         "group":  "intouch",
+                         "environment":  "prod",
+                         "name":  "Intouch Frontend PROD",
+                         "localPath":  "C:/Users/User/Documents/work/Intouch/Intouch-frontend",
+                         "repo":  "https://github.com/System-you/Intouch-frontend.git",
+                         "branch":  "main",
+                         "image":  "ghcr.io/system-you/intouch-frontend",
+                         "tagPrefix":  "prod-local",
+                         "context":  ".",
+                         "dockerfile":  "Dockerfile",
+                         "service":  "intouch_intouch-frontend",
+                         "dockerBuildArgs":  [
+                                                 "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend.appsystemyou.com",
+                                                 "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
+                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting1.appsystemyou.com/api/reports/intouch",
+                                                 "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
+                                             ],
+                         "domainHealthCheckUrls":  [
+                                                       "https://intouch.appsystemyou.com/"
+                                                   ],
+                         "remoteHealthCheckUrls":  [
+                                                       "http://127.0.0.1:3024/"
+                                                   ]
+                     }
+                 ]
+}

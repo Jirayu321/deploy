@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deploy System Dashboard</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f7fa;
+        --panel: #ffffff;
+        --ink: #111827;
+        --muted: #4b5563;
+        --subtle: #6b7280;
+        --line: #e5e7eb;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --ok: #059669;
+        --ok-bg: #ecfdf5;
+        --warn: #d97706;
+        --warn-bg: #fffbeb;
+        --danger: #dc2626;
+        --danger-bg: #fef2f2;
+        --shadow: 0 1px 3px 0 rgba(0,0,0,0.1), 0 1px 2px 0 rgba(0,0,0,0.06);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+      header { background: #ffffff; border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; box-shadow: var(--shadow); position: sticky; top: 0; z-index: 100; }
+      .header-title { display: flex; align-items: center; gap: 12px; }
+      .header-title h1 { margin: 0; font-size: 20px; font-weight: 700; color: #111827; }
+      .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; }
+      .badge.active { background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; }
+      .badge.inactive { background: #f3f4f6; color: var(--subtle); border: 1px solid var(--line); }
+      
+      .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      input, select, button { font: inherit; font-size: 13px; }
+      input, select { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; background: #ffffff; color: var(--ink); outline: none; transition: border-color 0.15s; }
+      input:focus, select:focus { border-color: var(--accent); }
+      button { border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 500; cursor: pointer; background: var(--accent); color: #ffffff; transition: background 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+      button:hover { background: var(--accent-hover); }
+      button.secondary { background: #f3f4f6; color: #374151; border: 1px solid var(--line); }
+      button.secondary:hover { background: #e5e7eb; }
+      button.success { background: var(--ok); }
+      button.warn { background: var(--warn); }
+      
+      main { width: min(1520px, calc(100vw - 32px)); margin: 20px auto 40px; display: grid; grid-template-columns: 310px 1fr; gap: 20px; }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); }
+      .sidebar { display: grid; gap: 18px; align-content: start; }
+      
+      /* Switch Toggle */
+      .switch-label { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 13px; font-weight: 500; color: #374151; margin: 4px 0; }
+      .switch { position: relative; display: inline-block; width: 38px; height: 20px; }
+      .switch input { opacity: 0; width: 0; height: 0; }
+      .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #d1d5db; transition: .2s; border-radius: 20px; }
+      .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%; }
+      input:checked + .slider { background-color: var(--ok); }
+      input:checked + .slider:before { transform: translateX(18px); }
+      
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+      .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: var(--shadow); transition: transform 0.15s, box-shadow 0.15s; }
+      .card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); }
+      .card-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+      .card-title { font-size: 15px; font-weight: 700; color: #111827; }
+      .card-meta { font-size: 12px; color: var(--subtle); overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+      
+      .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+      .pill { display: inline-flex; align-items: center; height: 22px; border-radius: 6px; padding: 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+      .pill.prod { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+      .pill.uat { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+      .pill.group { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+      .pill.update { background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; animation: pulse 2s infinite; }
+      .pill.synced { background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; }
+      .pill.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+      .pill.problem { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+      
+      .card-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+      .card-actions button { justify-content: center; padding: 7px 8px; font-size: 12px; }
+      
+      /* Tabs & History Table */
+      .nav-tabs { display: flex; gap: 12px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+      .nav-tab { padding: 10px 16px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; color: var(--subtle); }
+      .nav-tab.active { border-bottom-color: var(--accent); color: var(--accent); }
+      
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+      th { background: #f9fafb; font-weight: 600; color: #374151; }
+      tr:hover { background: #f9fafb; }
+      
+      pre { margin: 0; min-height: 380px; max-height: 60vh; overflow: auto; padding: 14px; background: #0f172a; color: #e2e8f0; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+      dialog { width: min(880px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 10px; padding: 0; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+      dialog::backdrop { background: rgba(0,0,0,0.5); backdrop-filter: blur(2px); }
+      .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; background: #f9fafb; }
+      .modal-body { padding: 20px; }
+
+      /* Spinner & Progress Status Box */
+      .spinner {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 3px solid rgba(37,99,235,0.2);
+        border-radius: 50%;
+        border-top-color: var(--accent);
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+      .deploy-status-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 18px;
+        border-radius: 8px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        margin-bottom: 16px;
+        font-weight: 600;
+        color: #0369a1;
+      }
+      .deploy-status-box.success {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+      }
+      .deploy-status-box.failed {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #b91c1c;
+      }
+      
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+      @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-title">
+        <h1>🚀 Deploy System Dashboard</h1>
+        <div id="cronBadge" class="badge inactive">⏸️ Cron: Paused</div>
+      </div>
+      <div class="toolbar">
+        <input id="token" type="password" placeholder="Admin token" autocomplete="current-password" />
+        <button id="toggleCronBtn" class="secondary">Toggle Cron</button>
+        <button id="runCronBtn" class="secondary">Run Cron Check</button>
+        <button id="checkUpdatesBtn">Check Git Updates</button>
+        <button id="refreshBtn" class="secondary">Refresh</button>
+      </div>
+    </header>
+
+    <main>
+      <aside class="sidebar">
+        <section class="panel">
+          <h3 style="margin-top:0; margin-bottom:12px; font-size:15px;">🔍 Search & Filters</h3>
+          <label style="font-size:12px; color:var(--subtle);">Search Project</label>
+          <input id="searchInput" type="text" placeholder="Type project name..." style="width:100%; margin-bottom:10px;" />
+          
+          <label style="font-size:12px; color:var(--subtle);">Group</label>
+          <select id="groupFilter" style="width:100%; margin-bottom:10px;"><option value="">All Groups</option></select>
+          
+          <label style="font-size:12px; color:var(--subtle);">Environment</label>
+          <select id="envFilter" style="width:100%; margin-bottom:10px;">
+            <option value="">All Environments</option>
+            <option value="prod">PROD</option>
+            <option value="uat">UAT</option>
+          </select>
+          
+          <label style="font-size:12px; color:var(--subtle);">Status</label>
+          <select id="statusFilter" style="width:100%; margin-bottom:10px;">
+            <option value="">All Statuses</option>
+            <option value="update">Update Available</option>
+            <option value="auto">Auto-Deploy Enabled</option>
+          </select>
+          <div id="statusMsg" style="font-size:12px; color:var(--subtle); margin-top:8px;"></div>
+        </section>
+
+        <section class="panel">
+          <h3 style="margin-top:0; margin-bottom:8px; font-size:15px;">⚙️ Cron Scheduler Info</h3>
+          <div style="font-size:13px; color:var(--muted); display:grid; gap:6px;">
+            <div><strong>Interval:</strong> <span id="cronInterval">15m</span></div>
+            <div><strong>Last Run:</strong> <span id="cronLastRun">Never</span></div>
+            <div><strong>Next Run:</strong> <span id="cronNextRun">-</span></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h3 style="margin-top:0; margin-bottom:8px; font-size:15px;">🧹 System Cleanup</h3>
+          <p style="font-size:12px; color:var(--subtle); margin-bottom:10px;">Safely prune local builder cache older than 24h.</p>
+          <button id="cleanupBtn" class="secondary" style="width:100%;">Run Safe Prune</button>
+        </section>
+      </aside>
+
+      <section style="display:flex; flex-direction:column; gap:20px;">
+        <div class="nav-tabs">
+          <div class="nav-tab active" id="tabProjects" onclick="switchTab('projects')">📦 Projects (<span id="projCount">0</span>)</div>
+          <div class="nav-tab" id="tabHistory" onclick="switchTab('history')">📜 Deploy History (<span id="historyCount">0</span>)</div>
+        </div>
+
+        <div id="viewProjects" style="display:flex; flex-direction:column; gap:20px;">
+          <section class="panel">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+              <h2 style="margin:0; font-size:16px;">PROD Environment</h2>
+              <span class="pill prod">Manual Control</span>
+            </div>
+            <div id="prodCards" class="cards"></div>
+          </section>
+
+          <section class="panel">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+              <h2 style="margin:0; font-size:16px;">UAT Environment</h2>
+              <span class="pill uat">Auto / Manual Capable</span>
+            </div>
+            <div id="uatCards" class="cards"></div>
+          </section>
+        </div>
+
+        <div id="viewHistory" style="display:none;" class="panel">
+          <h2 style="margin-top:0; margin-bottom:14px; font-size:16px;">Recent Deploy & Cron History</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Job ID / Time</th>
+                  <th>Project Name</th>
+                  <th>Ref / Branch</th>
+                  <th>Trigger</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--subtle);">No deployment history yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Generic Log Viewing Modal -->
+    <dialog id="logModal">
+      <div class="modal-header">
+        <h3 id="logModalTitle" style="margin:0; font-size:16px;">Deploy Log</h3>
+        <button class="secondary" onclick="document.getElementById('logModal').close()" style="padding:4px 10px;">Close</button>
+      </div>
+      <div class="modal-body">
+        <pre id="logContent">Loading log...</pre>
+      </div>
+    </dialog>
+
+    <!-- Interactive Deployment Progress & Success Modal -->
+    <dialog id="deployProgressModal">
+      <div class="modal-header">
+        <h3 id="deployProgressTitle" style="margin:0; font-size:16px;">🚀 Deployment in Progress</h3>
+        <button id="closeDeployModalBtn" class="secondary" onclick="closeDeployModal()" style="padding:4px 10px;">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="deployStatusBox" class="deploy-status-box">
+          <div id="deploySpinner" class="spinner"></div>
+          <span id="deployStatusText">Initializing deployment...</span>
+        </div>
+        <label style="font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; display:block;">Live Output Log:</label>
+        <pre id="deployLiveLog">Waiting for log stream...</pre>
+      </div>
+    </dialog>
+
+    <script>
+      let projectsData = [];
+      let jobsData = [];
+      let cronStatusData = null;
+      let activeDeployInterval = null;
+
+      const tokenInput = document.getElementById("token");
+      tokenInput.value = localStorage.getItem("deploy_token") || "change-this-long-random-token";
+      tokenInput.addEventListener("change", () => localStorage.setItem("deploy_token", tokenInput.value));
+
+      function getAuthHeaders() {
+        return {
+          "Authorization": `Bearer ${tokenInput.value.trim()}`,
+          "Content-Type": "application/json"
+        };
+      }
+
+      async function apiFetch(url, options = {}) {
+        options.headers = { ...getAuthHeaders(), ...options.headers };
+        const res = await fetch(url, options);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: res.statusText }));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+        return res.json();
+      }
+
+      function setStatus(msg) {
+        document.getElementById("statusMsg").textContent = msg;
+      }
+
+      function switchTab(tab) {
+        document.getElementById("tabProjects").classList.toggle("active", tab === 'projects');
+        document.getElementById("tabHistory").classList.toggle("active", tab === 'history');
+        document.getElementById("viewProjects").style.display = tab === 'projects' ? 'flex' : 'none';
+        document.getElementById("viewHistory").style.display = tab === 'history' ? 'block' : 'none';
+      }
+
+      async function refreshAll() {
+        setStatus("Refreshing data...");
+        try {
+          const [projRes, jobsRes, cronRes] = await Promise.all([
+            apiFetch("/api/projects"),
+            apiFetch("/api/jobs"),
+            apiFetch("/api/cron/status").catch(() => null)
+          ]);
+
+          projectsData = projRes.projects || [];
+          jobsData = jobsRes.jobs || [];
+          cronStatusData = cronRes;
+
+          updateGroupFilterOptions();
+          updateCronUI();
+          renderCards();
+          renderHistory();
+          setStatus("Refreshed " + new Date().toLocaleTimeString());
+        } catch (err) {
+          setStatus("Error: " + err.message);
+        }
+      }
+
+      function updateCronUI() {
+        const badge = document.getElementById("cronBadge");
+        const interval = document.getElementById("cronInterval");
+        const lastRun = document.getElementById("cronLastRun");
+        const nextRun = document.getElementById("cronNextRun");
+
+        if (cronStatusData && cronStatusData.enabled) {
+          badge.className = "badge active";
+          badge.textContent = `🟢 Cron: ACTIVE (${cronStatusData.intervalMinutes}m)`;
+        } else {
+          badge.className = "badge inactive";
+          badge.textContent = "⏸️ Cron: Paused";
+        }
+
+        if (cronStatusData) {
+          interval.textContent = cronStatusData.intervalMinutes + " min";
+          lastRun.textContent = cronStatusData.lastRun ? new Date(cronStatusData.lastRun).toLocaleTimeString() : "Never";
+          nextRun.textContent = cronStatusData.nextRun ? new Date(cronStatusData.nextRun).toLocaleTimeString() : "-";
+        }
+      }
+
+      function updateGroupFilterOptions() {
+        const select = document.getElementById("groupFilter");
+        const currentVal = select.value;
+        const groups = [...new Set(projectsData.map(p => p.group))].sort();
+        select.innerHTML = '<option value="">All Groups</option>' + groups.map(g => `<option value="${g}">${g}</option>`).join('');
+        select.value = currentVal;
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function formatCommitTime(isoStr) {
+        if (!isoStr) return '';
+        try {
+          const d = new Date(isoStr);
+          if (isNaN(d.getTime())) return isoStr;
+          const diffSec = Math.floor((new Date() - d) / 1000);
+          let relative = '';
+          if (diffSec < 60) relative = `${Math.max(0, diffSec)}s ago`;
+          else if (diffSec < 3600) relative = `${Math.floor(diffSec / 60)}m ago`;
+          else if (diffSec < 86400) relative = `${Math.floor(diffSec / 3600)}h ago`;
+          else relative = `${Math.floor(diffSec / 86400)}d ago`;
+          return `<span style="font-size:11px; color:var(--subtle); margin-left:4px;">(${relative})</span>`;
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function renderCards() {
+        const prodCards = document.getElementById("prodCards");
+        const uatCards = document.getElementById("uatCards");
+        prodCards.innerHTML = "";
+        uatCards.innerHTML = "";
+
+        const searchVal = document.getElementById("searchInput").value.toLowerCase();
+        const groupVal = document.getElementById("groupFilter").value;
+        const envVal = document.getElementById("envFilter").value;
+        const statusVal = document.getElementById("statusFilter").value;
+
+        const filtered = projectsData.filter(p => {
+          if (searchVal && !p.name.toLowerCase().includes(searchVal) && !p.id.toLowerCase().includes(searchVal)) return false;
+          if (groupVal && p.group !== groupVal) return false;
+          if (envVal && p.environment !== envVal) return false;
+          if (statusVal === "update" && (!p.update || !p.update.updateAvailable)) return false;
+          if (statusVal === "auto" && (!p.autoDeploy || !p.autoDeploy.enabled)) return false;
+          return true;
+        });
+
+        document.getElementById("projCount").textContent = filtered.length;
+
+        filtered.forEach(p => {
+          const card = document.createElement("div");
+          card.className = "card";
+
+          const isAuto = Boolean(p.autoDeploy && p.autoDeploy.enabled);
+          const hasUpdate = Boolean(p.update && p.update.updateAvailable);
+          const updateStatus = p.update?.status || "not-checked";
+          const statusPill = updateStatus === "up-to-date" ? '<span class="pill synced">Deployed - No Update</span>' : updateStatus === "pending-deploy" ? '<span class="pill update">Waiting to Deploy</span>' : updateStatus === "deployment-drift" || updateStatus === "check-failed" ? '<span class="pill problem">Check Required</span>' : '<span class="pill info">Not Checked</span>';
+          const shortCommit = value => value ? value.slice(0, 12) : '-';
+          const localBehind = p.update?.localStatus === "behind-or-diverged";
+
+          const remoteCommit = shortCommit(p.update?.remote?.commit);
+          const remoteDate = formatCommitTime(p.update?.remote?.date);
+          const remoteMsg = p.update?.remote?.message ? ` &bull; <span style="color:var(--subtle); font-style:italic;">${escapeHtml(p.update.remote.message.slice(0, 35))}</span>` : '';
+
+          const deployedCommit = shortCommit(p.update?.deployed?.commit);
+          const deployedTime = formatCommitTime(p.update?.deployed?.deployedAt || p.update?.deployed?.commitDate);
+
+          const localCommit = shortCommit(p.update?.local?.commit);
+          const localTime = formatCommitTime(p.update?.local?.date);
+          const checkedAtStr = p.update?.checkedAt ? new Date(p.update.checkedAt).toLocaleTimeString() : '';
+
+          card.innerHTML = `
+            <div>
+              <div class="card-head">
+                <div class="card-title">${p.name || p.id}</div>
+                <div class="pills">
+                  <span class="pill group">${p.group}</span>
+                  <span class="pill ${p.environment}">${p.environment}</span>
+                  ${statusPill}
+                  ${localBehind ? '<span class="pill info">Local Behind / Different</span>' : ''}
+                </div>
+              </div>
+              <div class="card-meta" style="margin-top:6px;">Branch: <strong>${p.branch}</strong></div>
+              <div class="card-meta">Service: ${p.service || p.stackName || '-'}</div>
+              <div class="card-meta">Git Remote: <strong>${remoteCommit}</strong> ${remoteDate}${remoteMsg}</div>
+              <div class="card-meta">Deployed: <strong>${deployedCommit}</strong> ${deployedTime}</div>
+              <div class="card-meta">Local: <strong>${localCommit}</strong> ${localTime} | Running image: ${p.update?.runningImage || '-'}</div>
+              <div class="card-meta" style="margin-top:4px; font-family:inherit; font-weight:600;">${p.update?.statusMessage || 'Click Check Git Updates to verify'} ${checkedAtStr ? `<span style="font-weight:normal; font-size:11px; color:var(--subtle); margin-left:6px;">[Checked ${checkedAtStr}]</span>` : ''}</div>
+            </div>
+
+            <div>
+              <label class="switch-label">
+                <span>Auto-Deploy (UAT)</span>
+                <span class="switch">
+                  <input type="checkbox" ${isAuto ? 'checked' : ''} onchange="toggleAutoDeploy('${p.id}', this.checked)">
+                  <span class="slider"></span>
+                </span>
+              </label>
+
+              <div class="card-actions">
+                <button class="secondary" onclick="checkSingleUpdate('${p.id}')">Check</button>
+                <button class="secondary" onclick="viewLatestLog('${p.id}')">Logs</button>
+                <button class="success" onclick="triggerDeploy('${p.id}')">Deploy</button>
+              </div>
+            </div>
+          `;
+
+          if (p.environment === 'prod') {
+            prodCards.appendChild(card);
+          } else {
+            uatCards.appendChild(card);
+          }
+        });
+      }
+
+      function renderHistory() {
+        const tbody = document.getElementById("historyTableBody");
+        document.getElementById("historyCount").textContent = jobsData.length;
+
+        if (jobsData.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--subtle);">No deployment history yet</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = jobsData.map(j => {
+          const statusBadge = j.status === 'success' || j.status === 'finished' ? 'pill ok' : j.status === 'failed' || j.status === 'error' ? 'pill prod' : 'pill uat';
+          return `
+            <tr>
+              <td><strong>${j.id.slice(0, 16)}</strong><br/><span style="font-size:11px; color:var(--subtle);">${new Date(j.queuedAt).toLocaleTimeString()}</span></td>
+              <td>${j.projectId}</td>
+              <td><code>${j.ref || '-'}</code></td>
+              <td>${j.trigger || 'Manual'}</td>
+              <td><span class="${statusBadge}">${j.status}</span></td>
+              <td><button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="viewLogById('${j.id}')">View Log</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function toggleAutoDeploy(projectId, enabled) {
+        try {
+          await apiFetch(`/api/projects/${encodeURIComponent(projectId)}/auto-deploy`, {
+            method: "POST",
+            body: JSON.stringify({ enabled })
+          });
+          setStatus(`Updated Auto-Deploy for ${projectId}: ${enabled ? 'ON' : 'OFF'}`);
+          refreshAll();
+        } catch (err) {
+          alert("Failed to update auto-deploy: " + err.message);
+          refreshAll();
+        }
+      }
+
+      async function triggerDeploy(projectId) {
+        const proj = projectsData.find(p => p.id === projectId);
+        const isProd = proj && proj.environment === 'prod';
+        
+        if (isProd) {
+          if (!confirm(`⚠️ PROD DEPLOYMENT CONFIRMATION:\nAre you sure you want to deploy "${projectId}" to PROD?`)) return;
+        }
+
+        const modal = document.getElementById("deployProgressModal");
+        const title = document.getElementById("deployProgressTitle");
+        const statusBox = document.getElementById("deployStatusBox");
+        const spinner = document.getElementById("deploySpinner");
+        const statusText = document.getElementById("deployStatusText");
+        const logPre = document.getElementById("deployLiveLog");
+
+        title.textContent = `🚀 Deploying: ${projectId}`;
+        statusBox.className = "deploy-status-box";
+        spinner.style.display = "inline-block";
+        statusText.textContent = "Queueing deployment job...";
+        logPre.textContent = "Connecting to build pipeline...\n";
+        modal.showModal();
+
+        try {
+          const res = await apiFetch("/api/deploy", {
+            method: "POST",
+            body: JSON.stringify({ project: projectId })
+          });
+
+          const jobId = res.job.id;
+          statusText.textContent = `Job queued (${jobId.slice(0, 16)}). Compiling Docker image...`;
+
+          if (activeDeployInterval) clearInterval(activeDeployInterval);
+
+          activeDeployInterval = setInterval(async () => {
+            try {
+              const logRes = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/log`).catch(() => null);
+              if (logRes && logRes.log) {
+                logPre.textContent = logRes.log;
+                logPre.scrollTop = logPre.scrollHeight;
+              }
+
+              const jobsRes = await apiFetch("/api/jobs").catch(() => null);
+              if (jobsRes && jobsRes.jobs) {
+                const currentJob = jobsRes.jobs.find(j => j.id === jobId);
+                if (currentJob) {
+                  if (currentJob.status === "finished" || currentJob.status === "success") {
+                    clearInterval(activeDeployInterval);
+                    activeDeployInterval = null;
+                    statusBox.className = "deploy-status-box success";
+                    spinner.style.display = "none";
+                    statusText.textContent = "🎉 Deployment Completed Successfully!";
+                    await apiFetch("/api/updates/check", { method: "POST", body: JSON.stringify({ notify: false }) }).catch(() => null);
+                    refreshAll();
+                  } else if (currentJob.status === "failed" || currentJob.status === "error") {
+                    clearInterval(activeDeployInterval);
+                    activeDeployInterval = null;
+                    statusBox.className = "deploy-status-box failed";
+                    spinner.style.display = "none";
+                    statusText.textContent = `❌ Deployment Failed: ${currentJob.error || 'Check logs'}`;
+                    refreshAll();
+                  } else if (currentJob.status === "running") {
+                    statusText.textContent = "🔨 Building Docker image & Deploying to Swarm...";
+                  }
+                }
+              }
+            } catch (err) {
+              console.error("Polling log error:", err);
+            }
+          }, 1200);
+
+          refreshAll();
+        } catch (err) {
+          statusBox.className = "deploy-status-box failed";
+          spinner.style.display = "none";
+          statusText.textContent = "❌ Failed to queue deploy: " + err.message;
+        }
+      }
+
+      function closeDeployModal() {
+        if (activeDeployInterval) {
+          clearInterval(activeDeployInterval);
+          activeDeployInterval = null;
+        }
+        document.getElementById("deployProgressModal").close();
+      }
+
+      async function checkSingleUpdate(projectId) {
+        setStatus(`Checking update for ${projectId}...`);
+        try {
+          await apiFetch("/api/updates/check", { method: "POST", body: JSON.stringify({ notify: false, projectId }) });
+          refreshAll();
+        } catch (err) {
+          alert("Check failed: " + err.message);
+        }
+      }
+
+      async function viewLogById(jobId) {
+        try {
+          const res = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/log`);
+          document.getElementById("logModalTitle").textContent = `Log: ${jobId}`;
+          document.getElementById("logContent").textContent = res.log || "(Empty log)";
+          document.getElementById("logModal").showModal();
+        } catch (err) {
+          alert("Failed to load log: " + err.message);
+        }
+      }
+
+      function viewLatestLog(projectId) {
+        const latest = jobsData.find(j => j.projectId === projectId);
+        if (!latest) {
+          alert("No recent deployment job found for project: " + projectId);
+          return;
+        }
+        viewLogById(latest.id);
+      }
+
+      // Event Listeners
+      document.getElementById("refreshBtn").addEventListener("click", refreshAll);
+      document.getElementById("checkUpdatesBtn").addEventListener("click", async () => {
+        setStatus("Checking updates across all repositories...");
+        try {
+          await apiFetch("/api/updates/check", { method: "POST", body: JSON.stringify({ notify: false }) });
+          refreshAll();
+        } catch (err) {
+          alert("Check updates failed: " + err.message);
+        }
+      });
+
+      document.getElementById("toggleCronBtn").addEventListener("click", async () => {
+        const newEnabled = !(cronStatusData && cronStatusData.enabled);
+        try {
+          await apiFetch("/api/cron/toggle", {
+            method: "POST",
+            body: JSON.stringify({ enabled: newEnabled })
+          });
+          refreshAll();
+        } catch (err) {
+          alert("Toggle cron failed: " + err.message);
+        }
+      });
+
+      document.getElementById("runCronBtn").addEventListener("click", async () => {
+        setStatus("Running cron check now...");
+        try {
+          const res = await apiFetch("/api/cron/run-now", { method: "POST" });
+          alert(`Cron check complete! Checked ${res.record.checkedCount} projects. Updates found: ${res.record.updatesFoundCount}`);
+          refreshAll();
+        } catch (err) {
+          alert("Cron run failed: " + err.message);
+        }
+      });
+
+      document.getElementById("cleanupBtn").addEventListener("click", async () => {
+        if (!confirm("Run safe local builder prune?")) return;
+        try {
+          const res = await apiFetch("/api/cleanup/local", { method: "POST" });
+          alert("Local safe cleanup complete!\n\n" + (res.imageOutput || 'Cleaned unused build cache'));
+        } catch (err) {
+          alert("Cleanup failed: " + err.message);
+        }
+      });
+
+      document.getElementById("searchInput").addEventListener("input", renderCards);
+      document.getElementById("groupFilter").addEventListener("change", renderCards);
+      document.getElementById("envFilter").addEventListener("change", renderCards);
+      document.getElementById("statusFilter").addEventListener("change", renderCards);
+
+      // Initial Load & Auto Refresh Interval
+      refreshAll();
+      setInterval(refreshAll, 10000);
+    </script>
+  </body>
+</html>

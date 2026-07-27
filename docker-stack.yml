@@ -1,0 +1,28 @@
+version: "3.8"
+
+services:
+  app:
+    image: deploy-system:local
+    ports:
+      - "7010:7010"
+    environment:
+      PORT: "7010"
+      HOST: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN}"
+      WEBHOOK_SECRET: "${WEBHOOK_SECRET}"
+      DEPLOY_CONFIG: "/app/config/deployments.json"
+      DATA_DIR: "/app/data"
+      PUBLIC_DIR: "/app/public"
+      LOG_RETENTION: "50"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./config:/app/config
+      - ./data:/app/data
+      - ~/.ssh:/root/.ssh:ro
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: any
+      placement:
+        constraints:
+          - node.role == manager

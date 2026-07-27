@@ -1,0 +1,14 @@
+{
+  "name": "deploy-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted Docker Swarm deploy runner to replace GitHub Actions deploy jobs.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node --check src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
