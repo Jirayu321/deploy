@@ -247,7 +247,7 @@
                          "dockerBuildArgs":  [
                                                  "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend-uat.appsystemyou.com",
                                                  "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
-                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting1.appsystemyou.com/api/reports/intouch/uat",
+                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting2.appsystemyou.com/api/reports/intouch/uat",
                                                  "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
                                              ],
                          "domainHealthCheckUrls":  [
@@ -297,7 +297,7 @@
                          "dockerBuildArgs":  [
                                                  "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend.appsystemyou.com",
                                                  "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
-                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting1.appsystemyou.com/api/reports/intouch",
+                                                 "NEXT_PUBLIC_API_REPORT_URL=https://reporting2.appsystemyou.com/api/reports/intouch",
                                                  "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
                                              ],
                          "domainHealthCheckUrls":  [

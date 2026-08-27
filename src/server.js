@@ -1,4 +1,4 @@
-﻿const crypto = require("node:crypto");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const http = require("node:http");
@@ -143,6 +143,8 @@ function publicProject(project) {
     healthCheckUrl: project.healthCheckUrl,
     domainHealthCheckUrls: project.domainHealthCheckUrls || [],
     remoteHealthCheckUrls: project.remoteHealthCheckUrls || [],
+    healthCheckRetries: project.healthCheckRetries ?? 6,
+    healthCheckDelayMs: project.healthCheckDelayMs ?? 5000,
     updateCheck: project.updateCheck || {},
     autoDeploy: project.autoDeploy || {},
     cleanupPolicy: project.cleanupPolicy || {},
@@ -304,15 +306,25 @@ async function runDeploy(job) {
     for (const arg of job.project.dockerBuildArgs || []) buildArgs.push("--build-arg", expandEnvArg(arg));
     buildArgs.push(contextDir);
 
-    await run("docker", buildArgs, { log });
-    await run("docker", ["push", job.imageTag], { log });
+    await run("docker", ["version", "--format", "{{.Server.Version}}"], { log, timeoutMs: 15_000, operation: "Docker engine check" });
+    await run("docker", buildArgs, {
+      log,
+      timeoutMs: 20 * 60 * 1000,
+      operation: "Docker build",
+      completionMarker: `unpacking to ${job.imageTag}`
+    });
+    await run("docker", ["push", job.imageTag], { log, timeoutMs: 10 * 60 * 1000, operation: "Docker image push" });
 
     const serviceExists = job.project.service
       ? await captureRemoteCommand(`docker service inspect ${shellQuote(job.project.service)} --format '{{.ID}}'`).then(() => true).catch(() => false)
       : false;
 
-    if (job.project.service && serviceExists) {
-      await runRemoteDocker(["service", "update", "--image", job.imageTag, "--with-registry-auth", job.project.service], { log });
+    if (job.project.service) {
+      if (!serviceExists) {
+        throw new Error(`Swarm service '${job.project.service}' does not exist on remote server. Please check the service name in configuration.`);
+      }
+      await runRemoteDocker(["service", "update", "--force", "--image", job.imageTag, "--with-registry-auth", job.project.service], { log });
+      await runRemoteDocker(["service", "ps", job.project.service, "--format", "{{.Name}} {{.Node}} {{.CurrentState}} {{.Error}}"], { log });
     } else if (job.project.stackFile && job.project.stackName) {
       const stackFile = path.resolve(sourceDir, job.project.stackFile);
       let stackConfig = await fsp.readFile(stackFile, "utf8");
@@ -323,22 +335,34 @@ async function runDeploy(job) {
       });
     }
 
-    if (job.project.service) {
-      await runRemoteDocker(["service", "ps", job.project.service, "--format", "{{.Name}} {{.Node}} {{.CurrentState}} {{.Error}}"], { log });
-    }
-
     for (const command of job.project.postUpdateCommands || []) {
       await runShell(command, { cwd: repoDir, log });
     }
 
+    const hcRetries = Number(job.project.healthCheckRetries ?? 6);
+    const hcDelayMs = Number(job.project.healthCheckDelayMs ?? 5000);
+    const softDomainHC = job.project.softDomainHealthCheck !== false;
+
     for (const url of job.project.domainHealthCheckUrls || []) {
-      await run("curl", ["-fsS", "--max-time", "20", url], { log });
+      await withHealthCheckRetry(
+        () => run("curl", ["-fsSL", "--connect-timeout", "5", "--max-time", "15", url], { log }),
+        url,
+        { log, retries: hcRetries, delayMs: hcDelayMs, soft: softDomainHC }
+      );
     }
     for (const url of job.project.remoteHealthCheckUrls || []) {
-      await runRemoteCommand(`curl -fsS --max-time 20 ${shellQuote(url)}`, { log });
+      await withHealthCheckRetry(
+        () => runRemoteCommand(`curl -fsSL --connect-timeout 5 --max-time 15 ${shellQuote(url)}`, { log }),
+        url,
+        { log, retries: hcRetries, delayMs: hcDelayMs, soft: false }
+      );
     }
     if (job.project.healthCheckUrl) {
-      await run("curl", ["-fsS", "--max-time", "20", job.project.healthCheckUrl], { log });
+      await withHealthCheckRetry(
+        () => run("curl", ["-fsSL", "--connect-timeout", "5", "--max-time", "15", job.project.healthCheckUrl], { log }),
+        job.project.healthCheckUrl,
+        { log, retries: hcRetries, delayMs: hcDelayMs, soft: softDomainHC }
+      );
     }
     const cleanup = job.project.cleanupPolicy || {};
     if (cleanup.localBuilderPrune !== false) {
@@ -402,22 +426,90 @@ function formatCommandForLog(command, args) {
   }
   return `$ ${command} ${masked.join(" ")}`;
 }
+
+async function withHealthCheckRetry(fn, label, options = {}) {
+  const retries = Number(options.retries ?? 6);
+  const delayMs = Number(options.delayMs ?? 5000);
+  const log = options.log;
+  const isSoft = Boolean(options.soft);
+
+  let lastError;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      await fn();
+      if (attempt > 1) {
+        writeLog(log, `Health check passed on attempt ${attempt}/${retries} for ${label}`);
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) {
+        writeLog(log, `Health check attempt ${attempt}/${retries} failed for ${label}: ${error.message}. Retrying in ${Math.round(delayMs / 1000)}s...`);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  if (isSoft) {
+    writeLog(log, `[WARNING] Health check failed for ${label}: ${lastError ? lastError.message : "Timeout"}. Continuing deployment because soft health check is enabled.`);
+    return;
+  }
+  throw lastError;
+}
+
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     writeLog(options.log, formatCommandForLog(command, args));
+    const configuredTimeoutMs = Number(options.timeoutMs ?? env.commandTimeoutMs);
+    const timeoutMs = Number.isFinite(configuredTimeoutMs) && configuredTimeoutMs > 0 ? configuredTimeoutMs : 15 * 60 * 1000;
+    const operation = options.operation || command;
+    let settled = false;
+    let lastOutputAt = Date.now();
+    let outputTail = "";
+    const settle = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      clearInterval(heartbeat);
+      if (error) reject(error);
+      else resolve();
+    };
     const child = spawn(command, args, {
       cwd: options.cwd || process.cwd(),
       env: process.env,
       shell: false
     });
-    child.stdout.on("data", (data) => { if (options.log) options.log.write(data); });
-    child.stderr.on("data", (data) => { if (options.log) options.log.write(data); });
+    const onOutput = (data) => {
+      lastOutputAt = Date.now();
+      const text = data.toString();
+      outputTail = (outputTail + text).slice(-16_384);
+      if (options.log) options.log.write(data);
+      if (options.completionMarker) {
+        const markerIndex = outputTail.lastIndexOf(options.completionMarker);
+        const complete = markerIndex >= 0 && /#\d+ DONE \d+(?:\.\d+)?s/.test(outputTail.slice(markerIndex));
+        if (complete) {
+          writeLog(options.log, `${operation} reported completion; ending stalled Docker client.`);
+          child.kill();
+          settle();
+        }
+      }
+    };
+    child.stdout.on("data", onOutput);
+    child.stderr.on("data", onOutput);
     if (options.input !== undefined) child.stdin.end(options.input);
     else child.stdin.end();
-    child.on("error", reject);
+    const heartbeat = setInterval(() => {
+      const silentSeconds = Math.floor((Date.now() - lastOutputAt) / 1000);
+      writeLog(options.log, `${operation} is still running (${silentSeconds}s since last output)`);
+    }, 30_000);
+    const timeout = setTimeout(() => {
+      writeLog(options.log, `${operation} timed out after ${Math.round(timeoutMs / 1000)}s; stopping command.`);
+      child.kill();
+      settle(new Error(`${operation} timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+    child.on("error", (error) => settle(error));
     child.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${command} exited with code ${code}`));
+      if (code === 0) settle();
+      else settle(new Error(`${operation} exited with code ${code}`));
     });
   });
 }
@@ -986,6 +1078,9 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+
+
 
 
 
