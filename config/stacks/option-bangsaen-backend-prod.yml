@@ -1,0 +1,60 @@
+services:
+  backend:
+    image: ${BACKEND_IMAGE}
+    ports:
+      - target: 8080
+        published: 8593
+        protocol: tcp
+        mode: ingress
+    env_file:
+      - /home/deploy/deploy/env/option-bangsaen-backend-prod.env
+    environment:
+      FIREBASE_PROJECT_ID: option-bangsaen
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-admin.json
+      ORDER_STATUS_NOTIFY_KEY_FILE: /run/secrets/order-status-notify-key
+    secrets:
+      - source: option-bangsaen-order-status-notify-key
+        target: order-status-notify-key
+    networks:
+      - option-bangsaen-backend
+    volumes:
+      - chat-uploads:/uploads/chat
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == DockerSwarmWorker1-NEW
+      update_config:
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: any
+
+  redis:
+    image: redis:7.4-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks:
+      - option-bangsaen-backend
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == DockerSwarmWorker1-NEW
+      restart_policy:
+        condition: any
+
+networks:
+  option-bangsaen-backend:
+
+volumes:
+  redis-data:
+  chat-uploads:
+
+secrets:
+  option-bangsaen-order-status-notify-key:
+    external: true
+
+  option-bangsaen-firebase-admin-c02fb71d3e:
+    external: true

@@ -1,0 +1,60 @@
+services:
+  backend:
+    image: ${BACKEND_IMAGE}
+    ports:
+      - target: 8080
+        published: 8594
+        protocol: tcp
+        mode: ingress
+    env_file:
+      - /home/deploy/deploy/env/u-apichart-farm-backend-prod.env
+    environment:
+      FIREBASE_PROJECT_ID: u-apichart-farm
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-admin.json
+      ORDER_STATUS_NOTIFY_KEY_FILE: /run/secrets/order-status-notify-key
+    secrets:
+      - source: u-apichart-farm-order-status-notify-key
+        target: order-status-notify-key
+    networks:
+      - u-apichart-farm-backend
+    volumes:
+      - chat-uploads:/uploads/chat
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == DockerSwarmWorker1-NEW
+      update_config:
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: any
+
+  redis:
+    image: redis:7.4-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks:
+      - u-apichart-farm-backend
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == DockerSwarmWorker1-NEW
+      restart_policy:
+        condition: any
+
+networks:
+  u-apichart-farm-backend:
+
+volumes:
+  redis-data:
+  chat-uploads:
+
+secrets:
+  u-apichart-farm-order-status-notify-key:
+    external: true
+
+  u-apichart-farm-firebase-admin-6f7609c5fd:
+    external: true

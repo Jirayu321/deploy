@@ -1,0 +1,21 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY src ./src
+COPY public ./public
+COPY config/deployments.example.json ./config/deployments.example.json
+
+RUN printf '{"projects":[]}\n' > ./config/deployments.json \
+    && mkdir -p /app/data/logs /app/data/repos
+
+ENV NODE_ENV=production \
+    PORT=7010 \
+    HOST=0.0.0.0 \
+    DEPLOY_CONFIG=/app/config/deployments.json \
+    DATA_DIR=/app/data \
+    PUBLIC_DIR=/app/public
+
+EXPOSE 7010
+
+CMD ["node", "src/server.js"]

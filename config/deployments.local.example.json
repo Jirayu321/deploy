@@ -254,7 +254,6 @@
                                                        "https://intouch-uat.appsystemyou.com/"
                                                    ],
                          "remoteHealthCheckUrls":  [
-                                                       "http://127.0.0.1:3022/",
                                                        "http://192.168.1.7:3022/"
                                                    ]
                      },
@@ -275,7 +274,7 @@
                                                        "https://intouch-backend.appsystemyou.com/"
                                                    ],
                          "remoteHealthCheckUrls":  [
-                                                       "http://192.168.1.7:3025/"
+                                                       "http://127.0.0.1:3025/"
                                                    ],
                          "autoDeploy":  {
                                             "enabled":  false

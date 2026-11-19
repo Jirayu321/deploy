@@ -1,0 +1,1418 @@
+{
+  "defaults": {
+    "registry": "ghcr.io/system-you",
+    "buildMode": "local",
+    "deploymentMode": "manual",
+    "pullBeforeBuild": true,
+    "requireCleanWorkingTree": false,
+    "dockerBuildArgs": [],
+    "dockerBuildTarget": "",
+    "platform": "linux/amd64",
+    "discordNotifications": true,
+    "updateCheck": {
+      "enabled": true,
+      "notifyDiscord": true,
+      "notifyCooldownMinutes": 180
+    },
+    "autoDeploy": {
+      "enabled": false,
+      "allowProd": false,
+      "requireCleanWorkingTree": true
+    },
+    "cleanupPolicy": {
+      "localBuilderPrune": true,
+      "builderPruneUntil": "24h",
+      "keepLocalImageVersions": 3,
+      "remoteImagePrune": false,
+      "remoteImagePruneUntil": "168h"
+    },
+    "healthCheckRetries": 6,
+    "healthCheckDelayMs": 5000,
+    "softDomainHealthCheck": true
+  },
+  "projects": [
+    {
+      "id": "bbbattery-backend-prod",
+      "group": "bbbattery",
+      "environment": "prod",
+      "name": "BBBattery Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/bbbattery/bbbattery-backend",
+      "repo": "https://github.com/System-you/bbbattery-backend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/bbbattery-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "bbbattery_bbbattery-backend",
+      "domainHealthCheckUrls": [
+        "https://bbbattery-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3035/"
+      ]
+    },
+    {
+      "id": "bbbattery-frontend-prod",
+      "group": "bbbattery",
+      "environment": "prod",
+      "name": "BBBattery Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/bbbattery/bbbattery-frontend",
+      "repo": "https://github.com/System-you/bbbattery-frontend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/bbbattery-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "bbbattery_bbbattery-frontend",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_BBB_BACKEND_API_KEY=env:NEXT_PUBLIC_BBB_BACKEND_API_KEY",
+        "NEXT_PUBLIC_APP_VERSION=env:NEXT_PUBLIC_APP_VERSION"
+      ],
+      "domainHealthCheckUrls": [
+        "https://bbbattery-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3036/"
+      ]
+    },
+    {
+      "id": "bbbattery-backend-uat",
+      "group": "bbbattery",
+      "environment": "uat",
+      "name": "BBBattery Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/bbbattery/bbbattery-backend",
+      "repo": "https://github.com/System-you/bbbattery-backend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/bbbattery-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "bbbattery-uat_bbbattery-backend-uat",
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [],
+      "disabled": true,
+      "disabledReason": "Swarm service/domain for BBBattery UAT is not present yet."
+    },
+    {
+      "id": "bbbattery-frontend-uat",
+      "group": "bbbattery",
+      "environment": "uat",
+      "name": "BBBattery Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/bbbattery/bbbattery-frontend",
+      "repo": "https://github.com/System-you/bbbattery-frontend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/bbbattery-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "bbbattery-uat_bbbattery-frontend-uat",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_BBB_BACKEND_API_KEY=env:NEXT_PUBLIC_BBB_BACKEND_API_KEY",
+        "NEXT_PUBLIC_APP_VERSION=env:NEXT_PUBLIC_APP_VERSION"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [],
+      "disabled": true,
+      "disabledReason": "Swarm service/domain for BBBattery UAT is not present yet."
+    },
+    {
+      "id": "bbbattery-bigdata-backend-prod",
+      "group": "bbbattery-bigdata",
+      "environment": "prod",
+      "name": "BBBattery BigData Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/bbbattery-bigdata",
+      "repo": "https://github.com/System-you/bbbattery-bigdata.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/bb-battery-ai-api",
+      "tagPrefix": "prod-local",
+      "context": "bb-battery-api",
+      "dockerfile": "bb-battery-api/Dockerfile",
+      "service": "bb-battery-ai_bb-battery-ai-api",
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "bbbattery-bigdata-frontend-prod",
+      "group": "bbbattery-bigdata",
+      "environment": "prod",
+      "name": "BBBattery BigData Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/bbbattery-bigdata",
+      "repo": "https://github.com/System-you/bbbattery-bigdata.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/bb-battery-ai",
+      "tagPrefix": "prod-local",
+      "context": "bb-battery-frontend",
+      "dockerfile": "bb-battery-frontend/Dockerfile",
+      "service": "bb-battery-ai_bb-battery-ai",
+      "domainHealthCheckUrls": [
+        "https://bbbattery-ai-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "ngn-network-backend-prod",
+      "group": "ngn-network",
+      "environment": "prod",
+      "name": "NGN Network Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/ngn-network/ngn-network-backend",
+      "repo": "https://github.com/System-you/ngn-network-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/ngn-network-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ngn-network_ngn-network-backend",
+      "domainHealthCheckUrls": [
+        "https://ngn-network-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3096/"
+      ]
+    },
+    {
+      "id": "ngn-network-frontend-prod",
+      "group": "ngn-network",
+      "environment": "prod",
+      "name": "NGN Network Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/ngn-network/ngn-network-frontend",
+      "repo": "https://github.com/System-you/ngn-network-frontend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/ngn-network-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ngn-network_ngn-network-frontend",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_ENDPOINT=env:NEXT_PUBLIC_API_ENDPOINT"
+      ],
+      "domainHealthCheckUrls": [
+        "https://ngn-network.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3095/"
+      ]
+    },
+    {
+      "id": "ngn-network-backend-uat",
+      "group": "ngn-network",
+      "environment": "uat",
+      "name": "NGN Network Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/ngn-network/ngn-network-backend",
+      "repo": "https://github.com/System-you/ngn-network-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/ngn-network-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ngn-network-uat_ngn-network-backend-uat",
+      "domainHealthCheckUrls": [
+        "https://ngn-network-backend-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3098/"
+      ]
+    },
+    {
+      "id": "ngn-network-frontend-uat",
+      "group": "ngn-network",
+      "environment": "uat",
+      "name": "NGN Network Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/ngn-network/ngn-network-frontend",
+      "repo": "https://github.com/System-you/ngn-network-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/ngn-network-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ngn-network-uat_ngn-network-frontend-uat",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_ENDPOINT=env:NEXT_PUBLIC_API_ENDPOINT"
+      ],
+      "domainHealthCheckUrls": [
+        "https://ngn-network-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3097/"
+      ]
+    },
+    {
+      "id": "intouch-backend-uat",
+      "group": "intouch",
+      "environment": "uat",
+      "name": "Intouch Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/Intouch/Intouch-backend",
+      "repo": "https://github.com/System-you/Intouch-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/intouch-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "intouch-uat_intouch-backend-uat",
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3023/"
+      ],
+      "autoDeploy": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "intouch-frontend-uat",
+      "group": "intouch",
+      "environment": "uat",
+      "name": "Intouch Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/Intouch/Intouch-frontend",
+      "repo": "https://github.com/System-you/Intouch-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/intouch-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "intouch-uat_intouch-frontend-uat",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend-uat.appsystemyou.com",
+        "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
+        "NEXT_PUBLIC_API_REPORT_URL=https://reporting2.appsystemyou.com/api/reports/intouch/uat",
+        "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
+      ],
+      "domainHealthCheckUrls": [
+        "https://intouch-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3022/"
+      ],
+      "autoDeploy": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "intouch-backend-prod",
+      "group": "intouch",
+      "environment": "prod",
+      "name": "Intouch Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/Intouch/Intouch-backend",
+      "repo": "https://github.com/System-you/Intouch-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/intouch-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "intouch_intouch-backend",
+      "domainHealthCheckUrls": [
+        "https://intouch-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3025/"
+      ],
+      "autoDeploy": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "intouch-frontend-prod",
+      "group": "intouch",
+      "environment": "prod",
+      "name": "Intouch Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/Intouch/Intouch-frontend",
+      "repo": "https://github.com/System-you/Intouch-frontend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/intouch-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "intouch_intouch-frontend",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_ENDPOINT=https://intouch-backend.appsystemyou.com",
+        "NEXT_PUBLIC_API_KEY=env:NEXT_PUBLIC_INTOUCH_API_KEY",
+        "NEXT_PUBLIC_API_REPORT_URL=https://reporting2.appsystemyou.com/api/reports/intouch",
+        "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com"
+      ],
+      "domainHealthCheckUrls": [
+        "https://intouch.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3024/"
+      ]
+    },
+    {
+      "id": "inter-spray-backoffice-uat",
+      "group": "inter-spray",
+      "environment": "uat",
+      "name": "Inter Spray Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/inter-spray-backoffice",
+      "repo": "https://github.com/System-you/inter-spray-backoffice.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/inter-spray-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "inter-spray_inter-spray-backoffice-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3029/"
+      ]
+    },
+    {
+      "id": "inter-spray-backoffice-prod",
+      "group": "inter-spray",
+      "environment": "prod",
+      "name": "Inter Spray Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/inter-spray-backoffice",
+      "repo": "https://github.com/System-you/inter-spray-backoffice.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/inter-spray-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "inter-spray_inter-spray-backoffice",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3028/"
+      ]
+    },
+    {
+      "id": "encotech-backoffice-uat",
+      "group": "encotech",
+      "environment": "uat",
+      "name": "Encotech Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/DemoEncotech",
+      "repo": "git@github.com:Jirayu321/DemoEncotech.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/encotech-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "encotech-uat_encotech-backoffice-uat",
+      "dockerBuildArgs": [
+        "REACT_APP_NAME=env:ENCOTECH_REACT_APP_NAME",
+        "REACT_APP_FEATURE_FLAG=env:ENCOTECH_REACT_APP_FEATURE_FLAG",
+        "REACT_APP_BUILD_DATE=env:ENCOTECH_REACT_APP_BUILD_DATE",
+        "REACT_APP_ANALYTICS_KEY=env:ENCOTECH_REACT_APP_ANALYTICS_KEY",
+        "REACT_APP_ENV=env:ENCOTECH_REACT_APP_ENV",
+        "REACT_APP_API_URL=env:ENCOTECH_REACT_APP_API_URL",
+        "REACT_APP_API_REPORT_URL=env:ENCOTECH_REACT_APP_API_REPORT_URL",
+        "REACT_APP_PROD_UAT=env:ENCOTECH_REACT_APP_PROD_UAT"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3031/"
+      ]
+    },
+    {
+      "id": "encotech-backoffice-prod",
+      "group": "encotech",
+      "environment": "prod",
+      "name": "Encotech Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/DemoEncotech",
+      "repo": "git@github.com:Jirayu321/DemoEncotech.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/encotech-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "encotech_encotech-backoffice",
+      "dockerBuildArgs": [
+        "REACT_APP_NAME=env:ENCOTECH_PROD_REACT_APP_NAME",
+        "REACT_APP_FEATURE_FLAG=env:ENCOTECH_PROD_REACT_APP_FEATURE_FLAG",
+        "REACT_APP_BUILD_DATE=env:ENCOTECH_PROD_REACT_APP_BUILD_DATE",
+        "REACT_APP_ANALYTICS_KEY=env:ENCOTECH_PROD_REACT_APP_ANALYTICS_KEY",
+        "REACT_APP_ENV=env:ENCOTECH_PROD_REACT_APP_ENV",
+        "REACT_APP_API_URL=env:ENCOTECH_PROD_REACT_APP_API_URL",
+        "REACT_APP_API_REPORT_URL=env:ENCOTECH_PROD_REACT_APP_API_REPORT_URL",
+        "REACT_APP_PROD_UAT=env:ENCOTECH_PROD_REACT_APP_PROD_UAT"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3032/"
+      ]
+    },
+    {
+      "id": "crane-service-api-prod",
+      "group": "crane-service",
+      "environment": "prod",
+      "name": "Crane Service API PROD",
+      "localPath": "C:/Users/User/Documents/work/crane-service/crane-service-api",
+      "repo": "https://github.com/System-you/crane-service-api.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/craneservice-api",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "craneserviceapi_crane-service-api",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://crane-service-api.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3044/"
+      ]
+    },
+    {
+      "id": "crane-service-frontend-prod",
+      "group": "crane-service",
+      "environment": "prod",
+      "name": "Crane Service Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/crane-service/crane-service-frontend",
+      "repo": "https://github.com/System-you/crane-service-frontend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/craneservice-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "craneservicefrontend_crane-service",
+      "dockerBuildArgs": [],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3045/"
+      ],
+      "domainHealthCheckUrls": [
+        "https://jbkcrane.appsystemyou.com/"
+      ]
+    },
+    {
+      "id": "crane-service-api-uat",
+      "group": "crane-service",
+      "environment": "uat",
+      "name": "Crane Service API UAT",
+      "localPath": "C:/Users/User/Documents/work/crane-service/crane-service-api",
+      "repo": "https://github.com/System-you/crane-service-api.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/craneservice-api",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "stackFile": "deploy/crane-service-api-uat.yml",
+      "stackName": "craneserviceapi-uat",
+      "service": "craneserviceapi-uat_crane-service-api-uat",
+      "dockerBuildArgs": [
+        "DB_NAME=38CraneService2026_UAT"
+      ],
+      "domainHealthCheckUrls": [
+        "https://crane-service-api-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "crane-service-frontend-uat",
+      "group": "crane-service",
+      "environment": "uat",
+      "name": "Crane Service Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/crane-service/crane-service-frontend",
+      "repo": "https://github.com/System-you/crane-service-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/craneservice-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "stackFile": "deploy/crane-service-frontend-uat.yml",
+      "stackName": "craneservicefrontend-uat",
+      "service": "craneservicefrontend-uat_crane-service-frontend-uat",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_ENDPOINT=https://crane-service-api-uat.appsystemyou.com"
+      ],
+      "domainHealthCheckUrls": [
+        "https://jbkcrane-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "kingnut-backend-uat",
+      "group": "kingnut",
+      "environment": "uat",
+      "name": "KingNut Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/kingNUT/KingNut-backend",
+      "repo": "https://github.com/System-you/KingNut-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/kingnut-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "kingnut-uat_kingnut-backend-uat",
+      "dockerBuildArgs": [
+        "DB_NAME=32KING_NUT_2025_UAT",
+        "DATABASE_URL=sqlserver://45.125.131.126:1433;database=32KING_NUT_2025_UAT;user=SQLKINGNUT;password=sql32@KingNut;encrypt=false;trustServerCertificate=true"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "kingnut-backend-prod",
+      "group": "kingnut",
+      "environment": "prod",
+      "name": "KingNut Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/kingNUT/KingNut-backend",
+      "repo": "https://github.com/System-you/KingNut-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/kingnut-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "kingnut_kingnut-backend",
+      "dockerBuildArgs": [
+        "DB_NAME=32KING_NUT_2025",
+        "DATABASE_URL=sqlserver://45.125.131.126:1433;database=32KING_NUT_2025;user=SQLKINGNUT;password=sql32@KingNut;encrypt=false;trustServerCertificate=true"
+      ],
+      "domainHealthCheckUrls": [
+        "https://king-nut-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:8500/"
+      ]
+    },
+    {
+      "id": "kingnut-backoffice-uat",
+      "group": "kingnut",
+      "environment": "uat",
+      "name": "KingNut Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/kingNUT/king_nut",
+      "repo": "https://github.com/System-you/KingNut-backoffice.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/kingnut-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "kingnut-uat_kingnut-backoffice-uat",
+      "dockerBuildArgs": [
+        "DB_NAME=32KING_NUT_2025_UAT"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "kingnut-backoffice-prod",
+      "group": "kingnut",
+      "environment": "prod",
+      "name": "KingNut Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/kingNUT/king_nut",
+      "repo": "https://github.com/System-you/KingNut-backoffice.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/kingnut-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "kingnut_kingnut-backoffice",
+      "dockerBuildArgs": [
+        "DB_NAME=32KING_NUT_2025"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "joborder-api-prod",
+      "group": "joborder",
+      "environment": "prod",
+      "name": "Job Order API PROD",
+      "localPath": "C:/Users/User/Documents/work/PBJOB/joborder-api",
+      "repo": "https://github.com/System-you/joborder-api.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/joborder-api",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "joborder_joborder-api",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://pbjoborder-api.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "joborder-app-prod",
+      "group": "joborder",
+      "environment": "prod",
+      "name": "Job Order App PROD",
+      "localPath": "C:/Users/User/Documents/work/PBJOB/joborder-app",
+      "repo": "https://github.com/System-you/joborder-app.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/joborder-app",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "joborder_joborder-app",
+      "dockerBuildArgs": [
+        "BASE_URL=https://pbjoborder-api.appsystemyou.com/api",
+        "BASE_URL_STOCK=https://pbposuat-backend.appsystemyou.com/api",
+        "API_KEY_STOCK=SAMUI1WoV5UbrGPq5iOXS2SS4ODR9999",
+        "API_VERSION=v1",
+        "URL_IMAGE=https://files.appsystemyou.com/"
+      ],
+      "domainHealthCheckUrls": [
+        "https://pbjoborder-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "pbpos-backoffice-prod",
+      "group": "pbpos",
+      "environment": "prod",
+      "name": "PBPOS Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/PBPOSmix/PBPOS",
+      "repo": "https://github.com/System-you/PBPOS.git",
+      "branch": "develop",
+      "image": "ghcr.io/system-you/pbpos-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "pbpos_pbpos-backoffice",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "pbpos-backend-prod",
+      "group": "pbpos",
+      "environment": "prod",
+      "name": "PBPOS Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/PBPOSmix/pbposBackend",
+      "repo": "https://github.com/System-you/PBPOSBackend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/pbpos-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "pbpos_pbpos-backend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "pbpos-all-thailand-backoffice-prod",
+      "group": "pbpos-all-thailand",
+      "environment": "prod",
+      "name": "PBPOS All Thailand Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/PBPOSmix/PBPOS",
+      "repo": "https://github.com/System-you/PBPOS.git",
+      "branch": "main-madam",
+      "image": "ghcr.io/system-you/pbpos-backoffice",
+      "tagPrefix": "madam-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "pbpos_pbpos-backoffice-all-thailand",
+      "dockerBuildArgs": [
+        "REACT_APP_API_URL=https://pbpos-all-thailand-backend.appsystemyou.com",
+        "REACT_APP_SOCKET_PATH=/socket_io",
+        "REACT_APP_API_REPORT_URL=https://reporting.appsystemyou.com/api/reports/PosPB",
+        "REACT_APP_ENV=production",
+        "REACT_APP_ENV_Type=V.1.2.5 PRD",
+        "REACT_APP_NAME=PBPOS",
+        "REACT_APP_ANALYTICS_KEY=SAMUI1WoV5UbrGPq5iOXS2SS4ODR9999",
+        "DISABLE_ESLINT_PLUGIN=true"
+      ],
+      "domainHealthCheckUrls": [
+        "https://pbpos-all-thailand-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "pbpos-all-thailand-backend-prod",
+      "group": "pbpos-all-thailand",
+      "environment": "prod",
+      "name": "PBPOS All Thailand Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/PBPOSmix/pbposBackend",
+      "repo": "https://github.com/System-you/PBPOSBackend.git",
+      "branch": "main-madam",
+      "image": "ghcr.io/system-you/pbpos-backend",
+      "tagPrefix": "madam-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "pbpos_pbpos-backend-madam",
+      "dockerBuildArgs": [
+        "ENV=madam"
+      ],
+      "domainHealthCheckUrls": [
+        "https://pbpos-all-thailand-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-backend-prod",
+      "group": "samui",
+      "environment": "prod",
+      "name": "Samui Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-backend",
+      "repo": "https://github.com/System-you/samui-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/samui-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samui-backend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-backoffice-prod",
+      "group": "samui",
+      "environment": "prod",
+      "name": "Samui Ice Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-frontend",
+      "repo": "https://github.com/System-you/samui-frontend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/samuiice-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samuiice-backoffice",
+      "dockerBuildArgs": [
+        "REACT_APP_NAME=Samui",
+        "REACT_APP_FEATURE_FLAG=true",
+        "DISABLE_ESLINT_PLUGIN=true",
+        "REACT_APP_API_URL=https://samuiice-backend.appsystemyou.com",
+        "REACT_APP_API_REPORT_URL=https://reporting.appsystemyou.com/api/reports/samui",
+        "REACT_APP_ENV=production",
+        "PORT=5000",
+        "REACT_APP_ANALYTICS_KEY=SAMUI1WoV5UbrGPq5iOXS2SS4ODR9999"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-vansale-prod",
+      "group": "samui",
+      "environment": "prod",
+      "name": "Samui Ice Vansale PROD",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-mobile",
+      "repo": "https://github.com/System-you/samui-mobile.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/samuiice-vansale",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samuiice-vansale",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_URL=https://samuiice-backend.appsystemyou.com",
+        "NEXT_PUBLIC_API_REPORT_URL=https://reporting.appsystemyou.com/api/reports/samui",
+        "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com",
+        "REACT_APP_API_VERSION=1"
+      ],
+      "domainHealthCheckUrls": [
+        "https://samuiice-vansale.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-backend-uat",
+      "group": "samui",
+      "environment": "uat",
+      "name": "Samui Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-backend",
+      "repo": "https://github.com/System-you/samui-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/samui-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samui-backend-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-backoffice-uat",
+      "group": "samui",
+      "environment": "uat",
+      "name": "Samui Ice Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-frontend",
+      "repo": "https://github.com/System-you/samui-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/samuiice-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samuiice-backoffice-uat",
+      "dockerBuildArgs": [
+        "REACT_APP_NAME=Samui UAT",
+        "REACT_APP_FEATURE_FLAG=true",
+        "DISABLE_ESLINT_PLUGIN=true",
+        "REACT_APP_API_URL=https://samuiice-backend-uat.appsystemyou.com",
+        "REACT_APP_API_REPORT_URL=https://reporting.appsystemyou.com/api/reports/samui-uat",
+        "REACT_APP_ENV=uat",
+        "PORT=5000",
+        "REACT_APP_ANALYTICS_KEY=SAMUI1WoV5UbrGPq5iOXS2SS4ODR9999"
+      ],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "samui-vansale-uat",
+      "group": "samui",
+      "environment": "uat",
+      "name": "Samui Ice Vansale UAT",
+      "localPath": "C:/Users/User/Documents/work/samui/samui-mobile",
+      "repo": "https://github.com/System-you/samui-mobile.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/samuiice-vansale",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "samui_samuiice-vansale-uat",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_URL=https://samuiice-backend-uat.appsystemyou.com",
+        "NEXT_PUBLIC_API_REPORT_URL=https://reporting.appsystemyou.com/api/reports/samui-uat",
+        "NEXT_PUBLIC_FILE_BASE_URL=https://files.appsystemyou.com",
+        "REACT_APP_API_VERSION=1"
+      ],
+      "domainHealthCheckUrls": [
+        "https://samuiice-vansale-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "foodorder-backoffice-prod",
+      "group": "foodorder",
+      "environment": "prod",
+      "name": "FoodOrder Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/foodorder-backoffice",
+      "repo": "https://github.com/System-you/FoodOrder-backoffice.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/foodorder-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_foodorder-backoffice",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://foodorder-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "foodorder-backoffice-uat",
+      "group": "foodorder",
+      "environment": "uat",
+      "name": "FoodOrder Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/foodorder-backoffice",
+      "repo": "https://github.com/System-you/FoodOrder-backoffice.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/foodorder-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_foodorder-backoffice-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "qrcodedeedclub-frontend-prod",
+      "group": "foodorder",
+      "environment": "prod",
+      "name": "QRCode Deedclub Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025",
+      "repo": "https://github.com/System-you/deedclub-frontend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/qrcodedeedclub",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_qrcodedeedclub",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://qrcodedeedclub.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "qrcodedeedclub-frontend-uat",
+      "group": "foodorder",
+      "environment": "uat",
+      "name": "QRCode Deedclub Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025",
+      "repo": "https://github.com/System-you/deedclub-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/qrcodedeedclub",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_qrcodedeedclub-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "qrcodedeedclub-backend-prod",
+      "group": "foodorder",
+      "environment": "prod",
+      "name": "QRCode Deedclub Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025-backend",
+      "repo": "https://github.com/System-you/deedclub-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/qrcodedeedclub-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_qrcodedeedclub-backend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://qrcodedeedclub-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "qrcodedeedclub-backend-uat",
+      "group": "foodorder",
+      "environment": "uat",
+      "name": "QRCode Deedclub Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025-backend",
+      "repo": "https://github.com/System-you/deedclub-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/qrcodedeedclub-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_qrcodedeedclub-backend-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-backoffice-prod",
+      "group": "suratip",
+      "environment": "prod",
+      "name": "Suratip Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/foodorder-backoffice",
+      "repo": "https://github.com/System-you/FoodOrder-backoffice.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "deedclub_suratip-backoffice",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://suratip-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-backoffice-uat",
+      "group": "suratip",
+      "environment": "uat",
+      "name": "Suratip Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/foodorder-backoffice",
+      "repo": "https://github.com/System-you/FoodOrder-backoffice.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "suratip_suratip-backoffice-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-frontend-prod",
+      "group": "suratip",
+      "environment": "prod",
+      "name": "Suratip Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025",
+      "repo": "https://github.com/System-you/deedclub-frontend.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-frontend",
+      "tagPrefix": "prod-paymentfix",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "suratip_suratip",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_BACKEND_URL=env:SURATIP_BACKEND_URL",
+        "NEXT_PUBLIC_API_KEY=env:SURATIP_API_KEY",
+        "NEXT_PUBLIC_COMP_ID=env:SURATIP_COMP_ID"
+      ],
+      "domainHealthCheckUrls": [
+        "https://suratip.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-frontend-uat",
+      "group": "suratip",
+      "environment": "uat",
+      "name": "Suratip Frontend UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025",
+      "repo": "https://github.com/System-you/deedclub-frontend.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "suratip_suratip-frontend-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-backend-prod",
+      "group": "suratip",
+      "environment": "prod",
+      "name": "Suratip Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025-backend",
+      "repo": "https://github.com/System-you/deedclub-backend.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "suratip_suratip-backend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://suratip-backend.appsystemyou.com/health"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "suratip-backend-uat",
+      "group": "suratip",
+      "environment": "uat",
+      "name": "Suratip Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/SYS_FoodOrder2025/sys-foodorder2025-backend",
+      "repo": "https://github.com/System-you/deedclub-backend.git",
+      "branch": "suratip",
+      "image": "ghcr.io/system-you/suratip-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "suratip_suratip-backend-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "thunderbee-backend-uat",
+      "group": "thunderbee",
+      "environment": "uat",
+      "name": "Thunderbee Backend UAT",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-backend",
+      "repo": "https://github.com/System-you/thunderbee-backend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/thunderbee-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "thunderbee_thunderbee-backend-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "thunderbee-backoffice-uat",
+      "group": "thunderbee",
+      "environment": "uat",
+      "name": "Thunderbee Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-frontend",
+      "repo": "https://github.com/System-you/thunderbee-frontend.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/thunderbee-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "thunderbee_thunderbee-backoffice-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "usl-backoffice-prod",
+      "group": "usl",
+      "environment": "prod",
+      "name": "USL Backoffice PROD",
+      "localPath": "C:/Users/User/Documents/work/usl-xls2parcel",
+      "repo": "https://github.com/System-you/usl-xls2parcel.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/usl-backoffice",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "usl_usl-backoffice",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://usl-backoffice.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3091/",
+        "http://127.0.0.1:3091/"
+      ]
+    },
+    {
+      "id": "usl-backoffice-uat",
+      "group": "usl",
+      "environment": "uat",
+      "name": "USL Backoffice UAT",
+      "localPath": "C:/Users/User/Documents/work/usl-xls2parcel",
+      "repo": "https://github.com/System-you/usl-xls2parcel.git",
+      "branch": "main-uat",
+      "image": "ghcr.io/system-you/usl-backoffice",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "usl-uat_usl-backoffice-uat",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [
+        "https://usl-backoffice-uat.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://192.168.1.7:3093/",
+        "http://127.0.0.1:3093/"
+      ]
+    },
+    {
+      "id": "ticket-booking-backend-prod",
+      "group": "ticket-booking",
+      "environment": "prod",
+      "name": "Ticket Booking Backend PROD",
+      "localPath": "C:/Users/User/Documents/work/ticket-booking-back-office/ticket-booking-back-office-backend",
+      "repo": "https://github.com/System-you/ticket-booking-back-office-backend.git",
+      "branch": "main",
+      "image": "ghcr.io/system-you/ticket-booking-back-office-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ticketbooking_backend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "ticket-booking-frontend-prod",
+      "group": "ticket-booking",
+      "environment": "prod",
+      "name": "Ticket Booking Frontend PROD",
+      "localPath": "C:/Users/User/Documents/work/ticket-booking-back-office/ticket-booking-back-office-frontend",
+      "repo": "https://github.com/System-you/ticket-booking-back-office-frontend.git",
+      "branch": "master",
+      "image": "ghcr.io/system-you/ticket-booking-back-office-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "service": "ticketbooking_frontend",
+      "dockerBuildArgs": [],
+      "domainHealthCheckUrls": [],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "thunderbee-new-prod",
+      "name": "Thunderbee New Frontend (PROD)",
+      "group": "thunderbee",
+      "environment": "prod",
+      "domain": "thunderbee-new.appsystemyou.com",
+      "repo": "https://github.com/System-you/thunderbee-new.git",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-new",
+      "branch": "main",
+      "service": "thunderbee-new_thunderbee-new",
+      "image": "ghcr.io/system-you/thunderbee-new",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "buildArgs": {},
+      "dockerBuildArgs": [
+        "VITE_GOOGLE_MAPS_API_KEY=env:VITE_GOOGLE_MAPS_API_KEY",
+        "VITE_GOOGLE_MAPS_MAP_ID=env:VITE_GOOGLE_MAPS_MAP_ID"
+      ],
+      "autoDeploy": {
+        "enabled": false,
+        "allowProd": false
+      },
+      "domainHealthCheckUrls": [
+        "https://thunderbee-new.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3075/"
+      ]
+    },
+    {
+      "id": "thunderbee-backend-new-prod",
+      "name": "Thunderbee Backend New (PROD)",
+      "group": "thunderbee",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/thunderbee-backend-new.git",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-backend-new",
+      "branch": "main",
+      "service": "thunderbee-backend-new_thunderbee-backend-new",
+      "image": "ghcr.io/system-you/thunderbee-backend-new",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "buildArgs": {},
+      "autoDeploy": {
+        "enabled": false,
+        "allowProd": false
+      },
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:8074/"
+      ]
+    },
+    {
+      "id": "thunderbee-frontend-uat",
+      "name": "Thunderbee Frontend (UAT)",
+      "group": "thunderbee",
+      "environment": "uat",
+      "repo": "https://github.com/System-you/thunderbee-frontend.git",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-frontend",
+      "branch": "main-uat",
+      "service": "thunderbee-uat_thunderbee-frontend-uat",
+      "image": "ghcr.io/system-you/thunderbee-frontend",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "buildArgs": {},
+      "autoDeploy": {
+        "enabled": false,
+        "allowProd": false
+      }
+    },
+    {
+      "id": "thunderbee-backoffice-prod",
+      "name": "Thunderbee Backoffice (PROD Old)",
+      "group": "thunderbee",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/thunderbee-frontend.git",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-frontend",
+      "branch": "main",
+      "service": "thunderbee_thunderbee-backoffice",
+      "image": "ghcr.io/system-you/thunderbee-backoffice",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "buildArgs": {},
+      "autoDeploy": {
+        "enabled": false,
+        "allowProd": false
+      }
+    },
+    {
+      "id": "ownlyyou-frontend-prod",
+      "name": "OwnLy Frontend PROD",
+      "group": "ownlyyou",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/OwnLyyou.git",
+      "localPath": "C:/Users/User/Documents/work/OwnLy/OwnLy-bacoffice",
+      "branch": "main",
+      "image": "ghcr.io/system-you/ownlyyou",
+      "tagPrefix": "prod-local",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "stackFile": "deploy/ownlyyou-prod.yml",
+      "stackName": "ownlyyou",
+      "verifyService": "ownlyyou_frontend",
+      "stampCommit": true,
+      "versionCheckUrl": "http://127.0.0.1:3094/api/version",
+      "dockerBuildArgs": [
+        "NEXT_PUBLIC_API_URL=https://ownlyyou.appsystemyou.com/api",
+        "NEXT_PUBLIC_SITE_URL=https://ownlyyou.appsystemyou.com",
+        "KINGNUT_BACKEND_URL=https://ownlyyou-backend.appsystemyou.com",
+        "POS_PRINT_BACKEND_URL_LINUX=https://ownlyyou-backend.appsystemyou.com",
+        "POS_PRINT_BACKEND_URL_WINDOWS=https://ownlyyou-backend.appsystemyou.com"
+      ],
+      "domainHealthCheckUrls": [
+        "https://ownlyyou.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:3094/"
+      ]
+    },
+    {
+      "id": "ownlyyou-backend-prod",
+      "name": "OwnLy Backend PROD",
+      "group": "ownlyyou",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/OwnLyyou-backend.git",
+      "localPath": "C:/Users/User/Documents/work/OwnLy/OwnLy-backend",
+      "branch": "main",
+      "image": "ghcr.io/system-you/ownlyyou-backend",
+      "tagPrefix": "prod-local",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "stackFile": "deploy/ownlyyou-backend-prod.yml",
+      "stackName": "ownlyyou-backend",
+      "domainHealthCheckUrls": [
+        "https://ownlyyou-backend.appsystemyou.com/health"
+      ],
+      "remoteHealthCheckUrls": [
+        "http://127.0.0.1:8502/health"
+      ]
+    },
+    {
+      "id": "thunderbee-backend-prod",
+      "name": "Thunderbee Backend (PROD Old)",
+      "group": "thunderbee",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/thunderbee-backend.git",
+      "localPath": "C:/Users/User/Documents/work/thunderbee/thunderbee-backend",
+      "branch": "main",
+      "service": "thunderbee_thunderbee-backend",
+      "image": "ghcr.io/system-you/thunderbee-backend",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "buildArgs": {},
+      "autoDeploy": {
+        "enabled": false,
+        "allowProd": false
+      }
+    },
+    {
+      "id": "spp-backend-uat",
+      "name": "SPP Backend UAT",
+      "group": "spp",
+      "environment": "uat",
+      "repo": "https://github.com/System-you/spp-backend.git",
+      "branch": "main-uat",
+      "service": "spp-uat_spp-backend-uat",
+      "image": "ghcr.io/system-you/spp-backend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "serviceEnv": ["DB_NAME=39SPP_2026_UAT"],
+      "domainHealthCheckUrls": ["https://spp-backend-uat.appsystemyou.com/"],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "spp-frontend-uat",
+      "name": "SPP Frontend UAT",
+      "group": "spp",
+      "environment": "uat",
+      "repo": "https://github.com/System-you/spp-frontend.git",
+      "branch": "main-uat",
+      "service": "spp-uat_spp-uat",
+      "image": "ghcr.io/system-you/spp-frontend",
+      "tagPrefix": "uat-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "domainHealthCheckUrls": ["https://spp-uat.appsystemyou.com/"],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "spp-backend-prod",
+      "name": "SPP Backend PROD",
+      "group": "spp",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/spp-backend.git",
+      "localPath": "C:/Users/User/Documents/work/spp/spp-backend",
+      "branch": "main",
+      "service": "spp_spp-backend",
+      "image": "ghcr.io/system-you/spp-backend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "domainHealthCheckUrls": [
+        "https://spp-backend.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    },
+    {
+      "id": "spp-frontend-prod",
+      "name": "SPP Frontend PROD",
+      "group": "spp",
+      "environment": "prod",
+      "repo": "https://github.com/System-you/spp-frontend.git",
+      "localPath": "C:/Users/User/Documents/work/spp/spp-frontend",
+      "branch": "main",
+      "service": "spp_spp-frontend",
+      "image": "ghcr.io/system-you/spp-frontend",
+      "tagPrefix": "prod-local",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "domainHealthCheckUrls": [
+        "https://spp.appsystemyou.com/"
+      ],
+      "remoteHealthCheckUrls": []
+    }
+  ]
+}

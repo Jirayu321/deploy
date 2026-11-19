@@ -43,7 +43,7 @@
       button.success { background: var(--ok); }
       button.warn { background: var(--warn); }
       
-      main { width: min(1520px, calc(100vw - 32px)); margin: 20px auto 40px; display: grid; grid-template-columns: 310px 1fr; gap: 20px; }
+      main { width: min(1520px, calc(100vw - 32px)); margin: 20px auto 40px; display: grid; grid-template-columns: 260px minmax(0,1fr); gap: 20px; }
       .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: var(--shadow); }
       .sidebar { display: grid; gap: 18px; align-content: start; }
       
@@ -56,10 +56,10 @@
       input:checked + .slider { background-color: var(--ok); }
       input:checked + .slider:before { transform: translateX(18px); }
       
-      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 315px), 1fr)); gap: 14px; }
       .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: var(--shadow); transition: transform 0.15s, box-shadow 0.15s; }
       .card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); }
-      .card-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+      .card-head { display: grid; gap: 5px; overflow-wrap: anywhere; }
       .card-title { font-size: 15px; font-weight: 700; color: #111827; }
       .card-meta { font-size: 12px; color: var(--subtle); overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
       
@@ -68,8 +68,8 @@
       .pill.prod { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
       .pill.uat { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
       .pill.group { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-      .pill.update { background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; animation: pulse 2s infinite; }
-      .pill.synced { background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; }
+      .pill.warn { background: #fff7ed; color: #c2410c; border: 1px solid #ffedd5; }
+      .pill.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; }
       .pill.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
       .pill.problem { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
       
@@ -128,14 +128,97 @@
         color: #b91c1c;
       }
       
+      header { border-top: 3px solid #2563eb; }
+      .card-title { font-size: 17px; letter-spacing: -.02em; }
+      .card details { margin: 10px 0; padding: 8px 12px; background: #f5f7fb; border-radius: 8px; }
+      .card summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #334155; }
+      .card details[open] summary { margin-bottom: 6px; }
+      .card > div:last-child { border-top: 1px solid var(--line); padding-top: 8px; }
+      :focus-visible, .switch input:focus-visible + .slider { outline: 3px solid #2563eb; outline-offset: 2px; }
+      .cards:empty::after { content: 'No matching projects'; color: var(--subtle); padding: 12px 0; }
+      @media (max-width: 640px) {
+        header { position: static; padding: 12px; }
+        .header-title { flex-wrap: wrap; }
+        main { width: calc(100% - 20px); }
+        .panel { padding: 12px; }
+      }
       @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
       @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+      body { background: radial-gradient(ellipse at top left,#e3eaff,transparent 48rem),#f3f5fa; }
+      header { background: #10172e; border: 0; box-shadow: 0 3px 16px #0c16302b; }
+      .header-title h1 { color: white; letter-spacing: -.04em; }
+      .header-title h1::before { content: "❖"; margin-right: 9px; color: #75ebef; }
+      .console-banner { position: relative; isolation: isolate; overflow: hidden; width: min(1520px,calc(100% - 32px)); margin: 22px auto 0; padding: 24px clamp(18px,3vw,40px); border-radius: 18px; color: white; background: radial-gradient(ellipse at 82% 110%,#35519b,transparent 54%),linear-gradient(110deg,#101a39,#26244f); }
+      .console-banner::before { content: ""; position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(#91caff12 1px,transparent 1px),linear-gradient(90deg,#91caff12 1px,transparent 1px); background-size: 26px 26px; }
+      .console-copy { position: relative; z-index: 1; }
+      .console-kicker { color: #91edef; font: 700 10px/1.5 ui-monospace,monospace; letter-spacing: .16em; }
+      .console-banner h2 { margin: 4px 0 12px; font-size: clamp(26px,3vw,40px); letter-spacing: -.05em; line-height: 1.12; }
+      .fleet { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: #cfdbf4; }
+      .fleet b { color: white; font-variant-numeric: tabular-nums; }
+      .orbital { position: absolute; right: 9%; top: 50%; width: 180px; height: 180px; transform: translateY(-50%); display: grid; place-items: center; }
+      .orbital i { position: absolute; inset: 4%; border: 1px solid #97e5ff70; border-radius: 50%; }
+      .orbital i:nth-child(2) { inset: 18%; border-color: #aa9ffd; }
+      .orbital i:nth-child(3) { inset: 32%; }
+      .orbital i::after { content: ""; position: absolute; top: 50%; left: -3px; width: 6px; height: 6px; border-radius: 50%; background: #98f6ff; box-shadow: 0 0 12px #66edff; }
+      .orbital b { font: bold 18px ui-monospace,monospace; color: #b7fbff; }
+      .nav-tabs { gap: 4px; width: fit-content; max-width: 100%; padding: 4px; margin: 0; border: 1px solid #d5dced; background: #e8ecf6; border-radius: 12px; }
+      .nav-tab, .nav-tab:hover { background: transparent; border: 0; border-radius: 8px; }
+      .nav-tab.active { background: white; color: #3848a1; box-shadow: 0 1px 4px #24325226; }
+      .panel { border-radius: 15px; }
+      .card:hover { border-color: #9eaee3; box-shadow: 0 6px 20px #31458c16; }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      @keyframes arrive { from { opacity: 0; transform: translateY(9px); } }
+      @media (prefers-reduced-motion: no-preference) {
+        .orbital i { animation: spin 4s ease-out 1 both; }
+        .orbital i:nth-child(2) { animation-direction: reverse; animation-duration: 3s; }
+        .console-copy, main, dialog[open] { animation: arrive .36s ease-out; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+        .card:hover, button:active:not(:disabled) { transform: none; }
+      }
+      @media (max-width: 600px) { .orbital { right: -85px; opacity: .4; } .orbital b { visibility: hidden; } }
+      #viewProjects > section { --subtle: #b3c3d6; --columns: minmax(0,1.55fr) minmax(0,1fr) minmax(0,.7fr) minmax(174px,1fr); background: #101d2b; color: #ebf5ff; border: 1px solid #304454; border-radius: 8px; }
+      .cards { display: block; }
+      .list-head, .cards .card { display: grid; grid-template-columns: var(--columns); align-items: center; gap: 6px 16px; padding: 12px; }
+      .list-head { color: #9dbbc9; background: #182b3b; font: 600 11px/1.5 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+      .cards .card { position: relative; border: 0; border-bottom: 1px solid #304352; border-radius: 0; background: transparent; box-shadow: none; transform: none; }
+      .cards .card:hover, .cards .card:focus-within { background: #192d40; }
+      @media (prefers-reduced-motion: no-preference) {
+        .cards .card { transition: background-color 220ms ease; }
+        .cards .card::before {
+          content: ""; position: absolute; inset: 0 0 auto; height: 2px;
+          pointer-events: none; transform: scaleX(0); transform-origin: left;
+          background: linear-gradient(90deg, #59dccf, #78c8ff 44%, #b598ff 78%, transparent);
+          transition: transform 380ms cubic-bezier(.2,.8,.2,1);
+        }
+        .cards .card:is(:hover, :focus-within)::before { transform: scaleX(1); }
+        .cards .card details::details-content { opacity: 0; transition: opacity 220ms ease; }
+        .cards .card details[open]::details-content { opacity: 1; }
+        @starting-style { .cards .card details:focus-within[open]::details-content { opacity: 0; } }
+      }
+      .service-name { padding-left: 14px; border-left: 2px solid #69cfe4; overflow-wrap: anywhere; }
+      .service-name small, .service-state small { display: block; margin-top: 3px; color: #aac0d0; font-size: 12px; }
+      .service-branch { color: #87e0d5; overflow-wrap: anywhere; }
+      .service-controls .switch-label { color: #c4d4e2; margin-top: 0; }
+      .service-controls .card-actions { gap: 4px; }
+      .service-controls button.secondary { background: #24394c; color: #e2efff; border-color: #476077; }
+      .cards .card details { grid-column: 1/-1; margin: 0; padding: 0 0 0 16px; background: transparent; }
+      .cards .card summary { color: #9cd3e7; width: fit-content; font-size: 12px; }
+      .cards .card details[open] { padding: 10px 14px; background: #0c1722; border-left: 2px solid #528999; }
+      @media (max-width: 760px), (min-width: 961px) and (max-width: 1100px) {
+        .list-head { display: none; }
+        .cards .card { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+        .service-state { justify-self: end; }
+        .service-branch::before { content: "Branch · "; color: #9cb3c4; }
+      }
+      @media (max-width: 440px) { .service-controls { grid-column: 1/-1; } }
     </style>
   </head>
   <body>
     <header>
       <div class="header-title">
-        <h1>🚀 Deploy System Dashboard</h1>
+        <h1>Deploy System</h1>
         <div id="cronBadge" class="badge inactive">⏸️ Cron: Paused</div>
       </div>
       <div class="toolbar">
@@ -147,26 +230,33 @@
       </div>
     </header>
 
+    <section class="console-banner" aria-labelledby="overviewTitle">
+      <div class="console-copy"><span class="console-kicker">OPERATIONS &nbsp;/&nbsp; DEPLOY SYSTEM</span>
+        <h2 id="overviewTitle">Deployment console</h2>
+        <div class="fleet"><span><b id="fleetTotal">—</b> projects</span><span><b id="fleetUpdates">—</b> updates available</span></div>
+      </div>
+      <div class="orbital" aria-hidden="true"><i></i><i></i><i></i><b>DS</b></div>
+    </section>
     <main>
       <aside class="sidebar">
         <section class="panel">
           <h3 style="margin-top:0; margin-bottom:12px; font-size:15px;">🔍 Search & Filters</h3>
-          <label style="font-size:12px; color:var(--subtle);">Search Project</label>
+          <label style="font-size:12px; color:var(--subtle);" for="searchInput">Search Project</label>
           <input id="searchInput" type="text" placeholder="Type project name..." style="width:100%; margin-bottom:10px;" />
           
-          <label style="font-size:12px; color:var(--subtle);">Group</label>
+          <label style="font-size:12px; color:var(--subtle);" for="groupFilter">Group</label>
           <select id="groupFilter" style="width:100%; margin-bottom:10px;"><option value="">All Groups</option></select>
           
-          <label style="font-size:12px; color:var(--subtle);">Environment</label>
+          <label style="font-size:12px; color:var(--subtle);" for="envFilter">Environment</label>
           <select id="envFilter" style="width:100%; margin-bottom:10px;">
             <option value="">All Environments</option>
             <option value="prod">PROD</option>
             <option value="uat">UAT</option>
           </select>
           
-          <label style="font-size:12px; color:var(--subtle);">Status</label>
+          <label style="font-size:12px; color:var(--subtle);" for="statusFilter">สถานะ</label>
           <select id="statusFilter" style="width:100%; margin-bottom:10px;">
-            <option value="">All Statuses</option>
+            <option value="">ทุกสถานะ</option>
             <option value="update">Update Available</option>
             <option value="auto">Auto-Deploy Enabled</option>
           </select>
@@ -191,8 +281,8 @@
 
       <section style="display:flex; flex-direction:column; gap:20px;">
         <div class="nav-tabs">
-          <div class="nav-tab active" id="tabProjects" onclick="switchTab('projects')">📦 Projects (<span id="projCount">0</span>)</div>
-          <div class="nav-tab" id="tabHistory" onclick="switchTab('history')">📜 Deploy History (<span id="historyCount">0</span>)</div>
+          <button type="button" class="nav-tab active" id="tabProjects" onclick="switchTab('projects')">📦 Projects (<span id="projCount">0</span>)</button>
+          <button type="button" class="nav-tab" id="tabHistory" onclick="switchTab('history')">📜 Deploy History (<span id="historyCount">0</span>)</button>
         </div>
 
         <div id="viewProjects" style="display:flex; flex-direction:column; gap:20px;">
@@ -201,6 +291,7 @@
               <h2 style="margin:0; font-size:16px;">PROD Environment</h2>
               <span class="pill prod">Manual Control</span>
             </div>
+            <div class="list-head" aria-hidden="true"><span>Project / group</span><span>สถานะ</span><span>Branch</span><span>Controls</span></div>
             <div id="prodCards" class="cards"></div>
           </section>
 
@@ -209,6 +300,7 @@
               <h2 style="margin:0; font-size:16px;">UAT Environment</h2>
               <span class="pill uat">Auto / Manual Capable</span>
             </div>
+            <div class="list-head" aria-hidden="true"><span>Project / group</span><span>สถานะ</span><span>Branch</span><span>Controls</span></div>
             <div id="uatCards" class="cards"></div>
           </section>
         </div>
@@ -223,7 +315,7 @@
                   <th>Project Name</th>
                   <th>Ref / Branch</th>
                   <th>Trigger</th>
-                  <th>Status</th>
+                  <th>สถานะ</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -282,7 +374,7 @@
 
       async function apiFetch(url, options = {}) {
         options.headers = { ...getAuthHeaders(), ...options.headers };
-        const res = await fetch(url, options);
+        const res = await fetch(new URL(url.replace(/^\/+/, ""), window.location.href), options);
         if (!res.ok) {
           const err = await res.json().catch(() => ({ error: res.statusText }));
           throw new Error(err.error || `HTTP ${res.status}`);
@@ -311,6 +403,8 @@
           ]);
 
           projectsData = projRes.projects || [];
+          document.getElementById("fleetTotal").textContent = projectsData.length;
+          document.getElementById("fleetUpdates").textContent = projectsData.filter(p => p.update?.updateAvailable).length;
           jobsData = jobsRes.jobs || [];
           cronStatusData = cronRes;
 
@@ -378,6 +472,7 @@
       function renderCards() {
         const prodCards = document.getElementById("prodCards");
         const uatCards = document.getElementById("uatCards");
+        const expanded = new Set(Array.from(document.querySelectorAll(".card details[open]"), d => d.closest(".card").dataset.project));
         prodCards.innerHTML = "";
         uatCards.innerHTML = "";
 
@@ -400,6 +495,7 @@
         filtered.forEach(p => {
           const card = document.createElement("div");
           card.className = "card";
+          card.dataset.project = p.id;
 
           const isAuto = Boolean(p.autoDeploy && p.autoDeploy.enabled);
           const hasUpdate = Boolean(p.update && p.update.updateAvailable);
@@ -431,30 +527,17 @@
 
           const statusMsgText = p.disabled
             ? `<span style="color:var(--subtle); font-weight:bold;">⚠️ Disabled: ${escapeHtml(p.disabledReason)}</span>`
-            : `${p.update?.statusMessage || 'Click Check Git Updates to verify'}`;
+            : `${escapeHtml(p.update?.statusMessage) || 'Click Check Git Updates to verify'}`;
 
           card.innerHTML = `
-            <div>
-              <div class="card-head">
-                <div class="card-title">${p.name || p.id}</div>
-                <div class="pills">
-                  <span class="pill group">${p.group}</span>
-                  <span class="pill ${p.environment}">${p.environment}</span>
-                  ${displayStatusPill}
-                  ${localBehind && !p.disabled ? '<span class="pill info">Local Behind / Different</span>' : ''}
-                </div>
-              </div>
-              <div class="card-meta" style="margin-top:6px;">Branch: <strong>${p.branch}</strong></div>
-              <div class="card-meta">Service: ${p.service || p.stackName || '-'}</div>
-              <div class="card-meta">Git Remote: <strong>${remoteCommit}</strong> ${remoteDate}${remoteMsg}</div>
-              <div class="card-meta">Deployed: <strong>${deployedCommit}</strong> ${deployedTime}</div>
-              <div class="card-meta">Local: <strong>${localCommit}</strong> ${localTime} | Running image: ${p.update?.runningImage || '-'}</div>
-              <div class="card-meta" style="margin-top:4px; font-family:inherit; font-weight:600;">${statusMsgText} ${checkedAtStr && !p.disabled ? `<span style="font-weight:normal; font-size:11px; color:var(--subtle); margin-left:6px;">[Checked ${checkedAtStr}]</span>` : ''}</div>
+            <div class="service-name"><strong>${escapeHtml(p.name || p.id)}</strong><small>${escapeHtml(p.group)}</small></div>
+            <div class="service-state">${displayStatusPill}
+              ${localBehind && !p.disabled ? '<small>Local behind / different</small>' : ''}
             </div>
-
-            <div>
+            <code class="service-branch">${escapeHtml(p.branch) || '-'}</code>
+            <div class="service-controls">
               <label class="switch-label">
-                <span>Auto-Deploy (UAT)</span>
+                <span>${p.environment === 'uat' ? 'รับ Webhook / Auto Deploy' : 'รับ Webhook / รออนุมัติ'}</span>
                 <span class="switch">
                   <input type="checkbox" ${isAuto ? 'checked' : ''} ${p.disabled ? 'disabled' : ''} onchange="toggleAutoDeploy('${p.id}', this.checked)">
                   <span class="slider"></span>
@@ -467,9 +550,16 @@
                 ${p.disabled ? `<button class="secondary" disabled title="${escapeHtml(p.disabledReason)}">Disabled</button>` : `<button class="success" onclick="triggerDeploy('${p.id}')">Deploy</button>`}
               </div>
             </div>
+              <details ${expanded.has(p.id) ? 'open' : ''}><summary>Deployment details</summary>
+              <div class="card-meta">Service: ${p.service || p.stackName || '-'}</div>
+              <div class="card-meta">Git Remote: <strong>${remoteCommit}</strong> ${remoteDate}${remoteMsg}</div>
+              <div class="card-meta">Deployed: <strong>${deployedCommit}</strong> ${deployedTime}</div>
+              <div class="card-meta">Local: <strong>${localCommit}</strong> ${localTime} | Running image: ${p.update?.runningImage || '-'}</div>
+              <div class="card-meta" style="margin-top:4px; font-family:inherit; font-weight:600;">${statusMsgText} ${checkedAtStr && !p.disabled ? `<span style="font-weight:normal; font-size:11px; color:var(--subtle); margin-left:6px;">[Checked ${checkedAtStr}]</span>` : ''}</div>
+              </details>
           `;
 
-          if (p.environment === 'prod') {
+          if (p.environment !== 'uat') {
             prodCards.appendChild(card);
           } else {
             uatCards.appendChild(card);
@@ -492,10 +582,16 @@
             <tr>
               <td><strong>${j.id.slice(0, 16)}</strong><br/><span style="font-size:11px; color:var(--subtle);">${new Date(j.queuedAt).toLocaleTimeString()}</span></td>
               <td>${j.projectId}</td>
-              <td><code>${j.ref || '-'}</code></td>
+              <td><code>${escapeHtml(j.ref || '-')}</code><br><small>${escapeHtml((j.commit || "").slice(0, 12))}</small></td>
               <td>${j.trigger || 'Manual'}</td>
               <td><span class="${statusBadge}">${j.status}</span></td>
-              <td><button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="viewLogById('${j.id}')">View Log</button></td>
+              <td><div class="toolbar">
+                ${j.logPath ? `<button class="secondary" onclick="viewLogById('${j.id}')">View Log</button>` : ''}
+                ${j.canApprove ? `<button data-approve="${escapeHtml(j.id)}">อนุมัติ Deploy</button>` : ""}
+                ${j.canCancel ? `<button class="warn" data-cancel="${escapeHtml(j.id)}">ยกเลิก Deploy</button>` : ''}
+                ${['success','finished','failed','error','cancelled'].includes(j.status) && projectsData.some(p => p.id === j.projectId && !p.disabled)
+                  ? `<button data-redeploy="${escapeHtml(j.id)}">Redeploy</button>` : ''}
+              </div></td>
             </tr>
           `;
         }).join('');
@@ -507,7 +603,7 @@
             method: "POST",
             body: JSON.stringify({ enabled })
           });
-          setStatus(`Updated Auto-Deploy for ${projectId}: ${enabled ? 'ON' : 'OFF'}`);
+          setStatus(`รับการเปลี่ยนแปลง ${projectId}: ${enabled ? 'ON' : 'OFF'}`);
           refreshAll();
         } catch (err) {
           alert("Failed to update auto-deploy: " + err.message);
@@ -515,9 +611,40 @@
         }
       }
 
-      async function triggerDeploy(projectId) {
+      document.getElementById("historyTableBody").addEventListener("click", async event => {
+        const button = event.target.closest("button[data-cancel], button[data-redeploy], button[data-approve]");
+        if (!button) return;
+        const job = jobsData.find(j => j.id === (button.dataset.cancel || button.dataset.redeploy || button.dataset.approve));
+        if (!job) return;
+        if (button.dataset.approve) {
+          if (!confirm(`อนุมัติ Deploy ${job.projectId} commit ${job.commit || job.ref}?`)) return;
+          button.disabled = true;
+          try {
+            await apiFetch(`/api/jobs/${encodeURIComponent(job.id)}/approve`, { method: "POST" });
+          } catch (error) { alert(error.message); }
+          finally { await refreshAll(); }
+          return;
+        }
+        if (button.dataset.redeploy) {
+          if (confirm(`Deploy ${job.projectId} อีกครั้งจากโค้ดล่าสุดของ ${job.ref}?`)) {
+            await triggerDeploy(job.projectId, job.ref);
+          }
+          return;
+        }
+        if (!confirm(`ยกเลิกการ Deploy ของ ${job.projectId}?`)) return;
+        button.disabled = true;
+        try {
+          await apiFetch(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST" });
+        } catch (error) {
+          alert(error.message);
+        } finally {
+          await refreshAll();
+        }
+      });
+
+      async function triggerDeploy(projectId, ref) {
         const proj = projectsData.find(p => p.id === projectId);
-        const isProd = proj && proj.environment === 'prod';
+        const isProd = proj && proj.environment !== 'uat';
         
         if (isProd) {
           if (!confirm(`⚠️ PROD DEPLOYMENT CONFIRMATION:\nAre you sure you want to deploy "${projectId}" to PROD?`)) return;
@@ -540,7 +667,7 @@
         try {
           const res = await apiFetch("/api/deploy", {
             method: "POST",
-            body: JSON.stringify({ project: projectId })
+            body: JSON.stringify({ project: projectId, ref })
           });
 
           const jobId = res.job.id;
@@ -567,6 +694,12 @@
                     spinner.style.display = "none";
                     statusText.textContent = "🎉 Deployment Completed Successfully!";
                     await apiFetch("/api/updates/check", { method: "POST", body: JSON.stringify({ notify: false }) }).catch(() => null);
+                    refreshAll();
+                  } else if (currentJob.status === "cancelled") {
+                    clearInterval(activeDeployInterval);
+                    activeDeployInterval = null;
+                    spinner.style.display = "none";
+                    statusText.textContent = "ยกเลิกการ Deploy แล้ว";
                     refreshAll();
                   } else if (currentJob.status === "failed" || currentJob.status === "error") {
                     clearInterval(activeDeployInterval);
@@ -611,14 +744,32 @@
         }
       }
 
+      let logViewSession = 0;
       async function viewLogById(jobId) {
-        try {
-          const res = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/log`);
-          document.getElementById("logModalTitle").textContent = `Log: ${jobId}`;
-          document.getElementById("logContent").textContent = res.log || "(Empty log)";
-          document.getElementById("logModal").showModal();
-        } catch (err) {
-          alert("Failed to load log: " + err.message);
+        const session = ++logViewSession;
+        const modal = document.getElementById("logModal");
+        const content = document.getElementById("logContent");
+        document.getElementById("logModalTitle").textContent = `Log: ${jobId}`;
+        content.textContent = "Loading log...";
+        modal.showModal();
+        let firstLoad = true;
+        while (modal.open && session === logViewSession) {
+          try {
+            const res = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}/log`, { cache: "no-store" });
+            if (!modal.open || session !== logViewSession) return;
+            document.getElementById("logModalTitle").textContent = `Log: ${jobId}`;
+            const follow = firstLoad || content.scrollHeight - content.scrollTop - content.clientHeight < 16;
+            const log = res.log || "(Empty log)";
+            if (content.textContent !== log) content.textContent = log;
+            if (follow) content.scrollTop = content.scrollHeight;
+            firstLoad = false;
+            if (!["queued", "running"].includes(res.job.status)) return;
+          } catch (err) {
+            if (modal.open && session === logViewSession) {
+              document.getElementById("logModalTitle").textContent = `Log: ${jobId} — ${err.message} (retrying)`;
+            }
+          }
+          await new Promise(resolve => setTimeout(resolve, 2000));
         }
       }
 

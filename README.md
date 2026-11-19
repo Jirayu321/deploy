@@ -66,6 +66,8 @@ DEPLOY_BASE_URL=http://SERVER_IP:7010
 
 Edit `config/deployments.json` and add your applications.
 
+For a service that needs runtime environment values, set `serviceEnv` on its project. The runner passes each `KEY=value` entry to `docker service update --env-add` during deployment. For example, SPP Backend UAT uses `"serviceEnv": ["DB_NAME=39SPP_2026_UAT"]`.
+
 Log in to your registry once on the server:
 
 ```bash
@@ -99,6 +101,23 @@ curl -X POST http://SERVER_IP:7010/api/deploy \
   -d '{"project":"intouch-backend-prod"}'
 ```
 
+## Backup Upload API (MinIO)
+
+Configure `MINIO_ENDPOINT`, `MINIO_BUCKET`, and `MINIO_PREFIX` for the backup API service. Call `POST https://console.appsystemyou.com/api/backups/login` with a backup-only MinIO access key and secret key to receive a 30-minute bearer token, then call `PUT /api/backups?filename=...` with that token and the raw file body. The API streams the file to MinIO without buffering the whole backup in memory. The deployed API service is defined by `Dockerfile.backup-api`; it does not mount the Docker socket.
+
+```bash
+curl -X POST "https://console.appsystemyou.com/api/backups/login" \
+  -H "Content-Type: application/json" \
+  -d '{"accessKey":"MINIO_ACCESS_KEY","secretKey":"MINIO_SECRET_KEY"}'
+
+curl -X PUT "https://console.appsystemyou.com/api/backups?filename=database-2026-04-01.sql.gz" \
+  -H "Authorization: Bearer SHORT_LIVED_TOKEN" \
+  -H "Content-Type: application/gzip" \
+  --data-binary @database-2026-04-01.sql.gz
+```
+
+Successful uploads return `201` with the bucket, object key, size, and ETag. See [docs/BACKUP_API.md](docs/BACKUP_API.md) for the full request/response format and PowerShell example.
+
 Optional overrides:
 
 ```json
@@ -113,12 +132,23 @@ Optional overrides:
 
 In GitHub repository settings, add a webhook:
 
-- Payload URL: `http://SERVER_IP:7010/webhooks/github`
+- Payload URL: `https://YOUR_DEPLOY_DOMAIN/webhooks/github`
 - Content type: `application/json`
 - Secret: same as `WEBHOOK_SECRET`
 - Events: `push`
 
 This system does not use GitHub Actions minutes. GitHub only sends a webhook when code is pushed.
+
+- `WEBHOOK_SECRET` is required; missing configuration returns 503 and invalid signatures return 401.
+- Matching uses repository URL and branch. Deleted branches, tags, disabled projects and `autoDeploy.enabled: false` are ignored. Repository URL must match GitHub's SSH or HTTPS clone URL exactly.
+- Automatic triggers default to enabled. UAT (`environment: "uat"`) deploys automatically; every other environment, including `prod` / `prd`, enters `pending_approval`. Legacy `autoDeploy.allowProd` cannot bypass approval.
+- Approve the displayed commit in dashboard history, or `POST /api/jobs/<id>/approve` with the admin bearer token. A direct authenticated manual deploy remains an explicit operator deployment.
+- Duplicate project/commit requests reuse the existing job. New commits supersede waiting automatic jobs; replacement production jobs require fresh approval. Late push deliveries are ignored when their SHA is no longer the remote branch tip. The runner needs Git read access for this check; failures return a non-2xx response.
+- Jobs fetch and checkout the exact commit detached before building. Dirty source checkouts fail instead of building uncommitted changes.
+- Queue state is saved atomically in `DATA_DIR/queue.json`. Keep this directory on persistent storage and run exactly one runner. Pending jobs survive restarts. Interrupted running jobs require operator review and approval before retrying because a deployment may already have changed a service.
+- Enable the missed-event reconciliation with `CRON_ENABLED=true` and `CRON_INTERVAL_MINUTES=15`. The same queue and approval policy apply to polling. Docker stack defaults enable this; `npm start` requires the environment settings. Polling is not an automatic rollback or a replacement for build/test checks.
+
+Configure and test one repository webhook before disabling its existing Actions deploy workflow. Any tests/security checks in that workflow must be retained or moved separately. Configure HTTPS on the runner's reverse proxy, use a long random webhook secret and admin token, and verify a signed push appears in the queue. Production approval uses the existing admin token; there are no separate reviewer accounts.
 
 ## Config Example
 
@@ -179,8 +209,18 @@ Default flow:
 3. Confirm deploy from the dashboard.
 4. Build locally from `localPath`.
 5. Push to GHCR.
-6. SSH to the manager and run `docker service update`.
+6. SSH to the manager and submit `docker service update --detach=true`, then poll until Swarm reports `completed` and every desired replica runs the requested image. SSH submissions time out after 60 seconds and status queries after 30 seconds.
 7. Run domain and remote/internal health checks.
 8. Run safe local builder cleanup.
 
 Production defaults to manual deploy. Auto deploy is a per-project option and should stay disabled until the manual flow is stable.
+
+## Remote Runtime Configuration
+
+For server-side environment changes without a full application build, follow [the remote runtime configuration runbook](docs/REMOTE_RUNTIME_CONFIG.md).
+
+## Linux manager deployment
+
+For a runner installed on the Swarm manager, set `DEPLOY_TARGET=local`; Docker service commands and health checks then run locally through Bash. The default `ssh` target retains the Windows/Plink workflow. The dashboard supports reverse-proxy subpaths when the URL ends in `/`.
+
+The 2026-11-15 server installation, audited branches, test results, blockers, and rollback references are recorded in [the webhook rollout report](docs/WEBHOOK_ROLLOUT_2026-11-15.md). Do not disable deploy workflows for projects whose live verification has not passed.

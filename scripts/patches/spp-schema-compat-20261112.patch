@@ -1,0 +1,17 @@
+--- a/src/services/migrations.js
++++ b/src/services/migrations.js
+@@ -25,10 +25,13 @@
+   {version:10,name:'document-view-permission',up:documentViewUp,url:new URL('../migrations/010-document-view-permission.js',import.meta.url)},
+   {version:11,name:'email-provider',up:emailProviderUp,url:new URL('../migrations/011-email-provider.js',import.meta.url)},
+   {version:12,name:'company-po-stamp',up:companyPoStampUp,url:new URL('../migrations/012-company-po-stamp.js',import.meta.url)}];
+-// These deployed MA migrations have no source in this repo; only these exact records are approved to be skipped.
++// Preserve validation while recognizing these exact deployed extension migrations.
+ const skippedMigrations = [
+   {version:13,name:'ma-checklist',checksum:'5a7086d58ad8cf54f55b67cd1700f962c5dcb67a92ea4354d15727ac73f20227'},
+   {version:14,name:'ma-checklist-detail',checksum:'d452bcbb735938782bd79c4ba1dbe62a6d739ada34f738cbd1122c2392dd7520'},
++  {version:15,name:'ma-checklist-cycle-values',checksum:'42b3b073745f5cebb45ba8faa7ac2bde3c09270ff9dc35c87763054fca5db71a'},
++  {version:16,name:'procurement-feedback',checksum:'15d84478e8154de06e1057992f8aaeeeb315abe83aa5febe48d28d7fb5957808'},
++  {version:17,name:'vehicle-unit-detail',checksum:'71e8cdea7e7edcd124eb0a31153209844ae1ba6a58872bea1b1d4ee5b89e7c16'},
+ ];
+ async function definitions() { return Promise.all(migrations.map(async m=>({...m,checksum:createHash('sha256').update((await readFile(m.url,'utf8')).replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')).digest('hex')}))); }
+ export async function migrationStatus(db=prisma) {

@@ -4,6 +4,8 @@ const fsp = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
+const { reserveBuildVersion } = require("./build-version");
+const { serviceUpdateComplete } = require("./service-update");
 
 loadDotEnv(path.resolve(process.cwd(), ".env"));
 
@@ -19,6 +21,12 @@ const env = {
   discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || "",
   deployNotifications: process.env.DISCORD_DEPLOY_NOTIFICATIONS !== "false",
   deployBaseUrl: process.env.DEPLOY_BASE_URL || "",
+  minioEndpoint: process.env.MINIO_ENDPOINT || "",
+  minioRegion: process.env.MINIO_REGION || "us-east-1",
+  minioBucket: process.env.MINIO_BUCKET || "",
+  minioPrefix: (process.env.MINIO_PREFIX || "").replace(/^\/+|\/+$/g, ""),
+  minioMaxUploadBytes: Number(process.env.MINIO_MAX_UPLOAD_BYTES || 10737418240),
+  deployTarget: process.env.DEPLOY_TARGET || "ssh",
   sshHost: process.env.DEPLOY_HOST || "",
   sshUser: process.env.DEPLOY_USER || "deploy",
   sshPort: process.env.DEPLOY_PORT || "22",
@@ -33,6 +41,12 @@ const state = {
   jobs: [],
   updates: new Map()
 };
+
+const backupSessions = new Map();
+const backupLoginAttempts = new Map();
+const BACKUP_SESSION_TTL_MS = 30 * 60 * 1000;
+const BACKUP_LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const BACKUP_LOGIN_MAX_ATTEMPTS = 10;
 
 const deploymentStateFile = path.join(env.dataDir, "deployments.json");
 
@@ -108,9 +122,233 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(aa, bb);
 }
 
+function sha256(value) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+function hmac(key, value, encoding) {
+  return crypto.createHmac("sha256", key).update(value).digest(encoding);
+}
+
+function awsEncode(value) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+function minioConfigured() {
+  return Boolean(env.minioEndpoint && env.minioBucket);
+}
+
+function makeMinioAuthorization({ method, url, payloadHash, date, amzDate, accessKey, secretKey }) {
+  const host = url.host;
+  const canonicalUri = url.pathname.split("/").map((part) => awsEncode(decodeURIComponent(part))).join("/");
+  const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalRequest = [method, canonicalUri, url.searchParams.toString(), canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const scope = `${date}/${env.minioRegion}/s3/aws4_request`;
+  const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${sha256(canonicalRequest)}`;
+  const dateKey = hmac(`AWS4${secretKey}`, date);
+  const regionKey = hmac(dateKey, env.minioRegion);
+  const serviceKey = hmac(regionKey, "s3");
+  const signingKey = hmac(serviceKey, "aws4_request");
+  const signature = hmac(signingKey, stringToSign, "hex");
+  return `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+}
+
+function minioUrl(key = "") {
+  const endpoint = new URL(env.minioEndpoint);
+  if (!/^https?:$/.test(endpoint.protocol)) throw new Error("MINIO_ENDPOINT must use http or https");
+  const segments = [env.minioBucket, ...key.split("/").filter(Boolean)];
+  const objectUrl = new URL(endpoint.href);
+  objectUrl.pathname = `${objectUrl.pathname.replace(/\/$/, "")}/${segments.map(awsEncode).join("/")}`;
+  return objectUrl;
+}
+
+function minioRequest(method, url, credentials, headers = {}, body) {
+  return new Promise((resolve, reject) => {
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const date = amzDate.slice(0, 8);
+    const payloadHash = "UNSIGNED-PAYLOAD";
+    const authorization = makeMinioAuthorization({
+      method, url, payloadHash, date, amzDate,
+      accessKey: credentials.accessKey,
+      secretKey: credentials.secretKey
+    });
+    const requestHeaders = {
+      ...headers,
+      authorization,
+      "x-amz-content-sha256": payloadHash,
+      "x-amz-date": amzDate
+    };
+    const client = url.protocol === "https:" ? require("node:https") : http;
+    const upstream = client.request(url, { method, headers: requestHeaders }, (upstreamRes) => {
+      upstreamRes.resume();
+      upstreamRes.on("end", () => resolve(upstreamRes));
+    });
+    upstream.setTimeout(60 * 60 * 1000, () => upstream.destroy(new Error("MinIO request timed out")));
+    upstream.on("error", reject);
+    if (body) {
+      body.on("error", (error) => upstream.destroy(error));
+      body.pipe(upstream);
+    }
+    else upstream.end();
+  });
+}
+
+function backupLoginLimited(req) {
+  const ip = req.headers["x-real-ip"] || req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  const record = backupLoginAttempts.get(ip);
+  if (!record || now - record.windowStartedAt >= BACKUP_LOGIN_WINDOW_MS) {
+    backupLoginAttempts.set(ip, { windowStartedAt: now, attempts: 1 });
+    return false;
+  }
+  record.attempts += 1;
+  return record.attempts > BACKUP_LOGIN_MAX_ATTEMPTS;
+}
+
+async function loginBackupApi(req, res) {
+  if (!minioConfigured()) {
+    sendJson(res, 503, { error: "MinIO is not configured" });
+    return;
+  }
+
+  if (backupLoginLimited(req)) {
+    sendJson(res, 429, { error: "too many login attempts; try again later" });
+    req.resume();
+    return;
+  }
+
+  const body = JSON.parse((await readBodyLimited(req, 8192)).toString("utf8") || "{}");
+  const accessKey = String(body.accessKey || "").trim();
+  const secretKey = String(body.secretKey || "");
+  if (!accessKey || !secretKey || accessKey.length > 256 || secretKey.length > 1024) {
+    sendJson(res, 400, { error: "accessKey and secretKey are required" });
+    return;
+  }
+
+  try {
+    const check = await minioRequest("HEAD", minioUrl(), { accessKey, secretKey });
+    if (check.statusCode !== 200) {
+      sendJson(res, 401, { error: "invalid MinIO credentials or no access to the backup bucket" });
+      return;
+    }
+  } catch (error) {
+    sendJson(res, 502, { error: "could not verify credentials with MinIO", detail: error.message });
+    return;
+  }
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  const expiresAt = Date.now() + BACKUP_SESSION_TTL_MS;
+  for (const [activeToken, session] of backupSessions) {
+    if (session.expiresAt <= Date.now()) backupSessions.delete(activeToken);
+  }
+  for (const [ip, attempt] of backupLoginAttempts) {
+    if (Date.now() - attempt.windowStartedAt >= BACKUP_LOGIN_WINDOW_MS) backupLoginAttempts.delete(ip);
+  }
+  if (backupSessions.size >= 10000) {
+    sendJson(res, 503, { error: "backup API is at session capacity; try again shortly" });
+    return;
+  }
+  backupSessions.set(token, { accessKey, secretKey, expiresAt });
+  sendJson(res, 200, { tokenType: "Bearer", accessToken: token, expiresIn: BACKUP_SESSION_TTL_MS / 1000 });
+}
+
+function getBackupSession(req, res) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const session = backupSessions.get(token);
+  if (!session || session.expiresAt <= Date.now()) {
+    if (session) backupSessions.delete(token);
+    sendJson(res, 401, { error: "unauthorized; login again to get a backup API token" });
+    return null;
+  }
+  return session;
+}
+
+async function uploadBackupToMinio(req, res, url) {
+  const session = getBackupSession(req, res);
+  if (!session) {
+    req.resume();
+    return;
+  }
+
+  const rawName = url.searchParams.has("filename")
+    ? url.searchParams.get("filename")
+    : (req.headers["x-filename"] || "");
+  const filename = String(rawName);
+  const segments = filename.split("/");
+  const validFilename = filename.length > 0
+    && filename.length <= 1024
+    && !filename.startsWith("/")
+    && !filename.endsWith("/")
+    && !filename.includes("\\")
+    && !filename.includes("..")
+    && segments.length <= 3
+    && segments.every((segment) => segment.length > 0 && segment.length <= 255 && /^[A-Za-z0-9_.-]+$/.test(segment));
+  if (!validFilename) {
+    sendJson(res, 400, { error: "filename must be a relative path using A-Z, a-z, 0-9, _, -, ., /; no '..' or backslash; maximum 3 path segments" });
+    req.resume();
+    return;
+  }
+
+  const contentLength = Number(req.headers["content-length"] || 0);
+  if (contentLength > env.minioMaxUploadBytes) {
+    sendJson(res, 413, { error: "backup exceeds MINIO_MAX_UPLOAD_BYTES" });
+    req.resume();
+    return;
+  }
+
+  const key = [env.minioPrefix, filename].filter(Boolean).join("/");
+  const objectUrl = minioUrl(key);
+  const headers = { "content-type": req.headers["content-type"] || "application/octet-stream" };
+  if (req.headers["content-length"]) headers["content-length"] = req.headers["content-length"];
+
+  let uploadedBytes = 0;
+  req.on("data", (chunk) => {
+    // Enforce the configured maximum even when Content-Length is missing or inaccurate.
+    uploadedBytes += chunk.length;
+    if (uploadedBytes > env.minioMaxUploadBytes) {
+      req.destroy(new Error("backup exceeds MINIO_MAX_UPLOAD_BYTES"));
+    }
+  });
+  try {
+    const upstreamRes = await minioRequest("PUT", objectUrl, session, headers, req);
+    if (upstreamRes.statusCode < 200 || upstreamRes.statusCode >= 300) {
+      sendJson(res, 502, { error: "MinIO upload failed", status: upstreamRes.statusCode });
+      return;
+    }
+    sendJson(res, 201, {
+      ok: true,
+      bucket: env.minioBucket,
+      key,
+      filename,
+      size: uploadedBytes,
+      etag: upstreamRes.headers.etag || ""
+    });
+  } catch (error) {
+    if (!res.headersSent) sendJson(res, 502, { error: "MinIO connection failed", detail: error.message });
+  }
+}
+
 async function readBody(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+async function readBodyLimited(req, maxBytes) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      const error = new Error("request body too large");
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 
@@ -146,7 +384,7 @@ function publicProject(project) {
     healthCheckRetries: project.healthCheckRetries ?? 6,
     healthCheckDelayMs: project.healthCheckDelayMs ?? 5000,
     updateCheck: project.updateCheck || {},
-    autoDeploy: project.autoDeploy || {},
+    autoDeploy: { ...project.autoDeploy, enabled: project.autoDeploy?.enabled !== false },
     cleanupPolicy: project.cleanupPolicy || {},
     disabled: Boolean(project.disabled),
     disabledReason: project.disabledReason || "",
@@ -156,7 +394,7 @@ function publicProject(project) {
 
 function makeJob(project, options = {}) {
   const now = new Date();
-  const id = `${now.toISOString().replace(/[-:.TZ]/g, "")}-${project.id}`;
+  const id = `${now.toISOString().replace(/[-:.TZ]/g, "")}-${project.id}-${crypto.randomUUID()}`;
   const ref = options.ref || project.branch;
   const shortSha = options.after ? String(options.after).slice(0, 12) : "";
   const tag = options.tag || `${project.tagPrefix || project.branch}-${shortSha || id.slice(0, 14)}`;
@@ -166,7 +404,9 @@ function makeJob(project, options = {}) {
     projectId: project.id,
     ref,
     imageTag: `${baseImage}:${tag}`,
-    status: "queued",
+    commit: options.after || "",
+    trigger: options.trigger || "manual",
+    status: options.trigger && options.trigger !== "manual" && project.environment !== "uat" ? "pending_approval" : "queued",
     queuedAt: now.toISOString(),
     startedAt: "",
     finishedAt: "",
@@ -176,18 +416,65 @@ function makeJob(project, options = {}) {
   };
 }
 
+// Persist before acknowledging requests. One runner owns this data directory.
+function persistQueue() {
+  const file = path.join(env.dataDir, "queue.json");
+  fs.mkdirSync(env.dataDir, { recursive: true });
+  const pending = [...state.queue, ...(state.activeJob ? [state.activeJob] : [])];
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ jobs: state.jobs, pending: pending.map(({ controller, ...job }) => job) }));
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+function restoreQueue() {
+  const file = path.join(env.dataDir, "queue.json");
+  if (!fs.existsSync(file)) return;
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+  state.jobs = saved.jobs;
+  state.queue = saved.pending.filter(job => ["queued", "pending_approval", "running"].includes(job.status));
+  for (const job of state.queue) {
+    if (job.status === "running") {
+      // A deploy may have changed services before the crash; never replay it automatically.
+      job.status = "pending_approval";
+      job.error = "Runner restarted during deployment; review before approving a retry";
+    }
+    refreshJobSummary(job);
+  }
+  persistQueue();
+}
+
 async function enqueueDeploy(projectId, options = {}) {
   const config = await readConfig();
   const project = config.projects.find((item) => item.id === projectId);
   if (!project) throw new Error(`Unknown project: ${projectId}`);
   if (project.disabled) throw new Error(`Project ${project.id} is disabled: ${project.disabledReason || "not ready"}`);
   validateProject(project);
+  const automatic = options.trigger && options.trigger !== "manual";
+  if (automatic && project.autoDeploy?.enabled === false) return null;
+  if ((automatic || options.after) && !/^[a-f0-9]{40}$/i.test(options.after || "")) throw new Error("Invalid commit SHA");
+  if (automatic) {
+    const latestSuccess = state.activeJob?.projectId === projectId ? null : state.jobs.find(job => job.projectId === projectId && job.status === "success");
+    const duplicate = state.jobs.find(job => job.projectId === projectId && job.commit === options.after &&
+      (["queued", "running", "pending_approval"].includes(job.status) || job === latestSuccess));
+    for (const old of state.queue.filter(job => job.projectId === projectId && job.trigger !== "manual" && job.id !== duplicate?.id)) {
+      state.queue.splice(state.queue.indexOf(old), 1);
+      old.status = "superseded";
+      old.finishedAt = new Date().toISOString();
+      refreshJobSummary(old);
+    }
+    if (duplicate) {
+      persistQueue();
+      return duplicate;
+    }
+  }
   const job = makeJob(project, options);
   state.queue.push(job);
   state.jobs.unshift(summarizeJob(job));
-  state.jobs = state.jobs.slice(0, env.logRetention);
-  void notifyDeploy(job, "queued");
-  processQueue();
+  const pendingIds = new Set(state.queue.map(item => item.id));
+  if (state.activeJob) pendingIds.add(state.activeJob.id);
+  state.jobs = state.jobs.filter((item, index) => index < env.logRetention || pendingIds.has(item.id));
+  persistQueue();
+  void notifyDeploy(job, job.status === "queued" ? "queued" : "pending_approval");
+  void processQueue().catch(error => console.error("Queue stopped:", error.message));
   return summarizeJob(job);
 }
 
@@ -206,6 +493,10 @@ function summarizeJob(job) {
     id: job.id,
     projectId: job.projectId,
     ref: job.ref,
+    commit: job.commit,
+    trigger: job.trigger,
+    canApprove: job.status === "pending_approval",
+    canCancel: job.status === "pending_approval" || job.status === "queued" || (job.status === "running" && Boolean(job.controller) && !job.controller.signal.aborted),
     imageTag: job.imageTag,
     status: job.status,
     queuedAt: job.queuedAt,
@@ -227,14 +518,36 @@ function findJob(id) {
 
 async function processQueue() {
   if (state.running) return;
-  const job = state.queue.shift();
-  if (!job) return;
+  const index = state.queue.findIndex(job => job.status === "queued");
+  if (index < 0) return;
+  const [job] = state.queue.splice(index, 1);
   state.running = true;
+  state.activeJob = job;
+  job.controller = new AbortController();
   try {
-    await runDeploy(job);
+    job.status = "running";
+    refreshJobSummary(job);
+    persistQueue();
+    const config = await readConfig();
+    const current = config.projects.find(item => item.id === job.projectId);
+    if (!current || current.disabled || current.repo !== job.project.repo || current.branch !== job.project.branch) {
+      job.status = "failed";
+      job.error = "Project configuration changed or is disabled; submit a new deployment";
+      job.finishedAt = new Date().toISOString();
+      refreshJobSummary(job);
+    } else {
+      await runDeploy(job);
+    }
+  } catch (error) {
+    job.status = "failed";
+    job.error = error.message;
+    job.finishedAt = new Date().toISOString();
+    refreshJobSummary(job);
   } finally {
+    state.activeJob = null;
     state.running = false;
-    processQueue();
+    persistQueue();
+    void processQueue().catch(error => console.error("Queue stopped:", error.message));
   }
 }
 
@@ -259,6 +572,11 @@ async function runDeploy(job) {
     writeLog(log, `Image: ${job.imageTag}`);
     writeLog(log, `Ref: ${job.ref}`);
 
+    const signal = job.controller.signal;
+    const runStep = (command, args, options) => {
+      signal.throwIfAborted();
+      return run(command, args, { ...options, signal });
+    };
     let sourceDir = repoDir;
     if (job.project.localPath) {
       sourceDir = path.resolve(job.project.localPath);
@@ -266,31 +584,41 @@ async function runDeploy(job) {
       if (job.project.pullBeforeBuild !== false) {
         writeLog(log, `Fetching & pulling latest commits for ref '${job.ref}' in localPath: ${sourceDir}`);
         if (job.project.repo) {
-          await run("git", ["fetch", "origin", job.ref], { cwd: sourceDir, log }).catch((e) => writeLog(log, `Git fetch warning: ${e.message}`));
+          // Deploy the requested remote branch directly. Pulling from the currently
+          // checked-out branch can silently leave a stale local branch behind.
+          await runStep("git", ["fetch", "origin", job.ref], { cwd: sourceDir, log });
         } else {
-          await run("git", ["fetch", "--all", "--prune"], { cwd: sourceDir, log }).catch((e) => writeLog(log, `Git fetch warning: ${e.message}`));
+          await runStep("git", ["fetch", "--all", "--prune"], { cwd: sourceDir, log });
         }
-        await run("git", ["checkout", job.ref], { cwd: sourceDir, log }).catch((e) => writeLog(log, `Git checkout warning: ${e.message}`));
         if (job.project.repo) {
-          await run("git", ["pull", "--ff-only", "origin", job.ref], { cwd: sourceDir, log }).catch((e) => writeLog(log, `Git pull warning: ${e.message}`));
+          await runStep("git", ["checkout", "-B", job.ref, `origin/${job.ref}`], { cwd: sourceDir, log });
         } else {
-          await run("git", ["pull", "--ff-only"], { cwd: sourceDir, log }).catch((e) => writeLog(log, `Git pull warning: ${e.message}`));
+          await runStep("git", ["checkout", job.ref], { cwd: sourceDir, log });
+          await runStep("git", ["pull", "--ff-only"], { cwd: sourceDir, log });
         }
       }
     } else {
       if (!fs.existsSync(path.join(repoDir, ".git"))) {
-        await run("git", ["clone", job.project.repo, repoDir], { log });
+        await runStep("git", ["clone", job.project.repo, repoDir], { log });
       } else if (job.project.pullBeforeBuild !== false) {
-        await run("git", ["fetch", "--all", "--prune"], { cwd: repoDir, log });
+        await runStep("git", ["fetch", "--all", "--prune"], { cwd: repoDir, log });
       }
 
-      await run("git", ["checkout", job.ref], { cwd: repoDir, log });
       if (job.project.pullBeforeBuild !== false) {
-        await run("git", ["pull", "--ff-only"], { cwd: repoDir, log });
+        await runStep("git", ["checkout", "-B", job.ref, `origin/${job.ref}`], { cwd: repoDir, log });
+      } else {
+        await runStep("git", ["checkout", job.ref], { cwd: repoDir, log });
       }
     }
 
+    if (job.commit) {
+      const dirty = (await capture("git", ["status", "--porcelain"], { cwd: sourceDir, log })).trim();
+      if (dirty) throw new Error("Pinned deployment requires a clean source checkout");
+      await runStep("git", ["fetch", "origin", job.commit], { cwd: sourceDir, log });
+      await runStep("git", ["checkout", "--detach", job.commit], { cwd: sourceDir, log });
+    }
     const actualSha = (await capture("git", ["rev-parse", "HEAD"], { cwd: sourceDir, log })).trim();
+    if (job.commit && actualSha !== job.commit) throw new Error("Source commit does not match approved commit");
     const shortSha = actualSha.slice(0, 12);
     const baseImage = (job.project.image || "").split(":")[0];
     job.imageTag = `${baseImage}:${job.project.tagPrefix || job.project.branch}-${shortSha}`;
@@ -303,18 +631,29 @@ async function runDeploy(job) {
     const buildArgs = ["build", "-t", job.imageTag, "-f", dockerfile];
     if (job.project.platform) buildArgs.push("--platform", job.project.platform);
     if (job.project.dockerBuildTarget) buildArgs.push("--target", job.project.dockerBuildTarget);
+    if (job.project.stampCommit) {
+      buildArgs.push("--build-arg", `APP_COMMIT_SHA=${actualSha}`);
+      buildArgs.push("--build-arg", `APP_BUILD_TIME=${new Date().toISOString()}`);
+    }
     for (const arg of job.project.dockerBuildArgs || []) buildArgs.push("--build-arg", expandEnvArg(arg));
+    if (job.project.reserveBuildVersion) {
+      const buildVersion = await reserveBuildVersion(sourceDir, actualSha, job.project.repo);
+      buildArgs.push("--build-arg", `APP_BUILD_VERSION=${buildVersion}`);
+      writeLog(log, `Reserved build version: ${buildVersion}`);
+    }
     buildArgs.push(contextDir);
 
-    await run("docker", ["version", "--format", "{{.Server.Version}}"], { log, timeoutMs: 15_000, operation: "Docker engine check" });
-    await run("docker", buildArgs, {
+    await runStep("docker", ["version", "--format", "{{.Server.Version}}"], { log, timeoutMs: 15_000, operation: "Docker engine check" });
+    await runStep("docker", buildArgs, {
       log,
       timeoutMs: 20 * 60 * 1000,
-      operation: "Docker build",
-      completionMarker: `unpacking to ${job.imageTag}`
+      operation: "Docker build"
     });
-    await run("docker", ["push", job.imageTag], { log, timeoutMs: 10 * 60 * 1000, operation: "Docker image push" });
+    await runStep("docker", ["push", job.imageTag], { log, timeoutMs: 10 * 60 * 1000, operation: "Docker image push" });
 
+    signal.throwIfAborted();
+    job.controller = null;
+    refreshJobSummary(job);
     const serviceExists = job.project.service
       ? await captureRemoteCommand(`docker service inspect ${shellQuote(job.project.service)} --format '{{.ID}}'`).then(() => true).catch(() => false)
       : false;
@@ -323,7 +662,19 @@ async function runDeploy(job) {
       if (!serviceExists) {
         throw new Error(`Swarm service '${job.project.service}' does not exist on remote server. Please check the service name in configuration.`);
       }
-      await runRemoteDocker(["service", "update", "--force", "--image", job.imageTag, "--with-registry-auth", job.project.service], { log });
+      const serviceUpdateArgs = ["service", "update", "--detach=true", "--force", "--image", job.imageTag, "--with-registry-auth"];
+      for (const entry of job.project.serviceEnv || []) serviceUpdateArgs.push("--env-add", expandEnvArg(entry));
+      serviceUpdateArgs.push(job.project.service);
+      await runRemoteDocker(serviceUpdateArgs, { log, timeoutMs: 60_000, operation: "Submit Swarm update" });
+      await withHealthCheckRetry(async () => {
+        const status = JSON.parse(await captureRemoteCommand(`docker service inspect ${shellQuote(job.project.service)} --format '{"update":{{json .UpdateStatus}},"image":{{json .Spec.TaskTemplate.ContainerSpec.Image}},"mode":{{json .Spec.Mode}}}'`));
+        const rows = await captureRemoteCommand(`docker service ps ${shellQuote(job.project.service)} --filter desired-state=running --no-trunc --format '{{.Image}}|{{.CurrentState}}'`);
+        const tasks = rows.trim().split(/\r?\n/).filter(Boolean).map((row) => {
+          const [image, state] = row.split("|");
+          return { image, state };
+        });
+        if (!serviceUpdateComplete(status, tasks, job.imageTag)) throw new Error(`Swarm update has not converged for ${job.project.service}`);
+      }, `Swarm update ${job.project.service}`, { log, retries: 120, delayMs: 5000, soft: false });
       await runRemoteDocker(["service", "ps", job.project.service, "--format", "{{.Name}} {{.Node}} {{.CurrentState}} {{.Error}}"], { log });
     } else if (job.project.stackFile && job.project.stackName) {
       const stackFile = path.resolve(sourceDir, job.project.stackFile);
@@ -333,6 +684,47 @@ async function runDeploy(job) {
         log,
         input: stackConfig
       });
+    }
+
+    if (job.project.verifyService) {
+      const service = job.project.verifyService;
+      await withHealthCheckRetry(async () => {
+        const image = (await captureRemoteCommand(`docker service inspect ${shellQuote(service)} --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'`)).trim();
+        if (image.split("@sha256:")[0] !== job.imageTag) {
+          throw new Error(`Service ${service} uses ${image || "no image"}, expected ${job.imageTag}`);
+        }
+        const tasks = (await captureRemoteCommand(`docker service ps ${shellQuote(service)} --filter desired-state=running --no-trunc --format '{{.Image}}|{{.CurrentState}}'`)).trim().split(/\r?\n/).filter(Boolean);
+        if (!tasks.some((task) => {
+          const [taskImage, state] = task.split("|");
+          return taskImage.split("@sha256:")[0] === job.imageTag && state.startsWith("Running ");
+        })) {
+          const taskDetails = await captureRemoteCommand(
+            `docker service ps ${shellQuote(service)} --no-trunc --format '{{.Name}}|{{.Image}}|{{.CurrentState}}|{{.Error}}'`
+          ).catch((error) => `Unable to read task history: ${error.message}`);
+          const updateStatus = await captureRemoteCommand(
+            `docker service inspect ${shellQuote(service)} --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}: {{.UpdateStatus.Message}}{{else}}no update status{{end}}'`
+          ).catch(() => "");
+          if (/\b(update\s+)?(paused|rollback_started|rollback_paused|rollback_completed|completed)\b/i.test(updateStatus)) {
+            throw new Error(`Swarm update is ${updateStatus.trim()}; ${service} has no running task for ${job.imageTag}`);
+          }
+          const taskSummary = taskDetails.trim().split(/\r?\n/).filter(Boolean).slice(0, 8).join("; ");
+          const details = [
+            updateStatus && `update=${updateStatus.trim()}`,
+            taskSummary && `recent tasks=${taskSummary}`
+          ].filter(Boolean).join("; ");
+          throw new Error(`Service ${service} has no running task for ${job.imageTag}${details ? `. ${details}` : ""}`);
+        }
+      }, `Swarm service ${service} image ${job.imageTag}`, { log, retries: 120, delayMs: 5000, soft: false });
+    }
+    if (job.project.versionCheckUrl) {
+      await withHealthCheckRetry(async () => {
+        const body = await captureRemoteCommand(`curl -fsSL --connect-timeout 5 --max-time 15 ${shellQuote(job.project.versionCheckUrl)}`);
+        let version;
+        try { version = JSON.parse(body); } catch { throw new Error(`Invalid version response from ${job.project.versionCheckUrl}`); }
+        if (version.sha !== actualSha) {
+          throw new Error(`Version endpoint reports ${version.sha || "unknown"}, expected ${actualSha}`);
+        }
+      }, `Version endpoint ${job.project.versionCheckUrl}`, { log, retries: 24, delayMs: 5000, soft: false });
     }
 
     for (const command of job.project.postUpdateCommands || []) {
@@ -386,10 +778,10 @@ async function runDeploy(job) {
     writeLog(log, "Deploy finished successfully");
     await notifyDeploy(job, "success", { log });
   } catch (error) {
-    job.status = "failed";
-    job.error = error.message;
-    writeLog(log, `Deploy failed: ${error.message}`);
-    await notifyDeploy(job, "failed", { log });
+    job.status = job.controller?.signal.aborted ? "cancelled" : "failed";
+    job.error = job.status === "cancelled" ? "Cancelled by operator" : error.message;
+    writeLog(log, `Deploy ${job.status}: ${job.error}`);
+    await notifyDeploy(job, job.status, { log });
   } finally {
     job.finishedAt = new Date().toISOString();
     refreshJobSummary(job);
@@ -424,7 +816,11 @@ function formatCommandForLog(command, args) {
     }
     masked.push(current);
   }
-  return `$ ${command} ${masked.join(" ")}`;
+  let message = `$ ${command} ${masked.join(" ")}`;
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value && /SECRET|TOKEN|PASSWORD|API_KEY/.test(name)) message = message.replaceAll(value, "***");
+  }
+  return message;
 }
 
 async function withHealthCheckRetry(fn, label, options = {}) {
@@ -464,7 +860,6 @@ function run(command, args, options = {}) {
     const operation = options.operation || command;
     let settled = false;
     let lastOutputAt = Date.now();
-    let outputTail = "";
     const settle = (error) => {
       if (settled) return;
       settled = true;
@@ -478,20 +873,12 @@ function run(command, args, options = {}) {
       env: process.env,
       shell: false
     });
+    const stopChild = () => child.kill();
+    options.signal?.addEventListener("abort", stopChild, { once: true });
+    child.once("close", () => options.signal?.removeEventListener("abort", stopChild));
     const onOutput = (data) => {
       lastOutputAt = Date.now();
-      const text = data.toString();
-      outputTail = (outputTail + text).slice(-16_384);
       if (options.log) options.log.write(data);
-      if (options.completionMarker) {
-        const markerIndex = outputTail.lastIndexOf(options.completionMarker);
-        const complete = markerIndex >= 0 && /#\d+ DONE \d+(?:\.\d+)?s/.test(outputTail.slice(markerIndex));
-        if (complete) {
-          writeLog(options.log, `${operation} reported completion; ending stalled Docker client.`);
-          child.kill();
-          settle();
-        }
-      }
     };
     child.stdout.on("data", onOutput);
     child.stderr.on("data", onOutput);
@@ -523,6 +910,10 @@ function capture(command, args, options = {}) {
       env: process.env,
       shell: false
     });
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error(`${command} timed out after ${Math.round((options.timeoutMs || 900_000) / 1000)}s`));
+    }, options.timeoutMs || 900_000);
     child.stdout.on("data", (data) => {
       output += data.toString();
       if (options.log) options.log.write(data);
@@ -530,8 +921,9 @@ function capture(command, args, options = {}) {
     child.stderr.on("data", (data) => { if (options.log) options.log.write(data); });
     if (options.input !== undefined) child.stdin.end(options.input);
     else child.stdin.end();
-    child.on("error", reject);
+    child.on("error", (error) => { clearTimeout(timeout); reject(error); });
     child.on("close", (code) => {
+      clearTimeout(timeout);
       if (code === 0) resolve(output);
       else reject(new Error(`${command} exited with code ${code}`));
     });
@@ -568,6 +960,7 @@ async function notifyDeploy(job, event, options = {}) {
   if (!webhookUrl) return;
 
   const status = {
+    pending_approval: { title: "Deploy awaiting approval", color: 16763904 },
     queued: { title: "Deploy queued", color: 5793266 },
     running: { title: "Deploy started", color: 3447003 },
     success: { title: "Deploy completed", color: 5763719 },
@@ -661,6 +1054,7 @@ function runRemoteDocker(args, options = {}) {
 }
 
 function runRemoteCommand(command, options = {}) {
+  if (env.deployTarget === "local") return run("bash", ["-lc", command], options);
   if (!env.sshHost) throw new Error("DEPLOY_HOST is not configured");
   const target = `${env.sshUser}@${env.sshHost}`;
   const args = ["-ssh", target, "-P", String(env.sshPort), "-batch"];
@@ -671,13 +1065,14 @@ function runRemoteCommand(command, options = {}) {
 }
 
 function captureRemoteCommand(command) {
+  if (env.deployTarget === "local") return capture("bash", ["-lc", command], { timeoutMs: 30_000 });
   if (!env.sshHost) return Promise.resolve("");
   const target = `${env.sshUser}@${env.sshHost}`;
   const args = ["-ssh", target, "-P", String(env.sshPort), "-batch"];
   if (env.sshHostKey) args.push("-hostkey", env.sshHostKey);
   if (env.sshPassword) args.push("-pw", env.sshPassword);
   args.push(command);
-  return capture(env.plinkPath, args, {});
+  return capture(env.plinkPath, args, { timeoutMs: 30_000 });
 }
 
 
@@ -720,11 +1115,7 @@ async function runCronCheck() {
     const project = config.projects.find((p) => p.id === update.projectId);
     if (!project || project.disabled) continue;
 
-    if (project.autoDeploy && project.autoDeploy.enabled) {
-      if (project.environment === "prod" && !project.autoDeploy.allowProd) {
-        console.log(`[Cron] Auto-deploy skipped for prod project: ${project.id}`);
-        continue;
-      }
+    if (project.autoDeploy?.enabled !== false && ["uat", "prod", "prd"].includes(project.environment || "prod")) {
       try {
         console.log(`[Cron] Enqueuing auto-deploy for project: ${project.id}`);
         await enqueueDeploy(project.id, { trigger: "cron", after: update.remote?.commit });
@@ -824,8 +1215,9 @@ async function checkProjectUpdate(project) {
     if (hash) remote = { commit: hash, author: "", date: "", message: "" };
   }
 
-  const runningImage = project.service
-    ? await captureRemoteCommand(`docker service inspect ${shellQuote(project.service)} --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'`).then((x) => x.trim()).catch(() => "")
+  const verifiedService = project.verifyService || project.service;
+  const runningImage = verifiedService
+    ? await captureRemoteCommand(`docker service inspect ${shellQuote(verifiedService)} --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}'`).then((x) => x.trim()).catch(() => "")
     : "";
   const deployments = await readDeploymentState();
   const deployed = deployments[project.id] || null;
@@ -843,7 +1235,7 @@ async function checkProjectUpdate(project) {
   if (!remoteCommit) { status = "check-failed"; statusMessage = "Unable to read the latest Git commit"; }
   else if (!deployedCommit) { status = "pending-deploy"; statusMessage = "No commit-aware deployment record yet"; }
   else if (remoteCommit !== deployedCommit) { status = "pending-deploy"; statusMessage = `New code waiting to deploy (${remoteCommit.slice(0, 7)})`; }
-  else if (project.service && !runningMatchesRecord) { status = "deployment-drift"; statusMessage = "Running service does not match the last deployment"; }
+  else if (verifiedService && !runningMatchesRecord) { status = "deployment-drift"; statusMessage = "Running service does not match the last deployment"; }
   else { status = "up-to-date"; statusMessage = "Deployed - no code update waiting"; }
   const localStatus = !localCommit ? "unknown" : localCommit === remoteCommit ? "up-to-date" : "behind-or-diverged";
   const updateAvailable = status === "pending-deploy";
@@ -873,13 +1265,14 @@ async function notifyUpdateAvailable(project, update) {
   await postDiscord(webhookUrl, payload).catch((error) => console.warn(`Discord update notification failed: ${error.message}`));
 }
 function verifyGitHubSignature(req, rawBody) {
-  if (!env.webhookSecret) return true;
+  if (!env.webhookSecret) return false;
   const signature = req.headers["x-hub-signature-256"] || "";
   const expected = `sha256=${crypto.createHmac("sha256", env.webhookSecret).update(rawBody).digest("hex")}`;
   return safeEqual(signature, expected);
 }
 
 async function handleGitHubWebhook(req, res) {
+  if (!env.webhookSecret) return sendJson(res, 503, { error: "WEBHOOK_SECRET is not configured" });
   const rawBody = await readBody(req);
   if (!verifyGitHubSignature(req, rawBody)) {
     sendJson(res, 401, { error: "invalid signature" });
@@ -892,18 +1285,33 @@ async function handleGitHubWebhook(req, res) {
     return;
   }
 
-  const payload = JSON.parse(rawBody.toString("utf8"));
-  const branch = String(payload.ref || "").replace("refs/heads/", "");
+  let payload;
+  try { payload = JSON.parse(rawBody.toString("utf8")); }
+  catch { return sendJson(res, 400, { error: "Invalid JSON" }); }
+  if (!payload || typeof payload !== "object") return sendJson(res, 400, { error: "Invalid payload" });
+  if (payload.deleted || !String(payload.ref || "").startsWith("refs/heads/")) {
+    return sendJson(res, 202, { ignored: true, reason: "not a branch update" });
+  }
+  if (!/^[a-f0-9]{40}$/i.test(payload.after || "") || /^0+$/.test(payload.after)) {
+    return sendJson(res, 400, { error: "Invalid push commit" });
+  }
+  const branch = payload.ref.slice("refs/heads/".length);
   const repoSsh = payload.repository && payload.repository.ssh_url;
   const repoHttps = payload.repository && payload.repository.clone_url;
   const config = await readConfig();
   const matches = config.projects.filter((project) => {
-    return project.branch === branch && (project.repo === repoSsh || project.repo === repoHttps);
+    return !project.disabled && project.autoDeploy?.enabled !== false && project.branch === branch && (project.repo === repoSsh || project.repo === repoHttps);
   });
 
+  if (matches.length) {
+    // Ignore late deliveries of older pushes so they cannot replace newer pending approvals.
+    const tip = (await capture("git", ["ls-remote", "--refs", matches[0].repo, payload.ref], { timeoutMs: 6000 })).trim().split(/\s+/)[0];
+    if (tip !== payload.after) return sendJson(res, 202, { ignored: true, reason: "push is no longer branch tip" });
+  }
   const jobs = [];
   for (const project of matches) {
-    jobs.push(await enqueueDeploy(project.id, { ref: branch, after: payload.after }));
+    const job = await enqueueDeploy(project.id, { ref: branch, after: payload.after, trigger: "webhook" });
+    if (job) jobs.push(job);
   }
 
   sendJson(res, 202, { queued: jobs.length, jobs });
@@ -933,6 +1341,16 @@ async function router(req, res) {
 
     if (req.method === "GET" && url.pathname === "/api/health") {
       sendJson(res, 200, { ok: true, running: state.running, queued: state.queue.length });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/backups/login") {
+      await loginBackupApi(req, res);
+      return;
+    }
+
+    if (req.method === "PUT" && url.pathname === "/api/backups") {
+      await uploadBackupToMinio(req, res, url);
       return;
     }
 
@@ -1019,6 +1437,46 @@ async function router(req, res) {
       return;
     }
 
+    const approveMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/approve$/);
+    if (req.method === "POST" && approveMatch) {
+      if (!requireAuth(req, res)) return;
+      const job = state.queue.find(item => item.id === decodeURIComponent(approveMatch[1]) && item.status === "pending_approval");
+      if (!job) return sendJson(res, 409, { error: "Job is no longer awaiting approval; refresh the queue" });
+      const config = await readConfig();
+      const project = config.projects.find(item => item.id === job.projectId);
+      if (!project || project.disabled || project.branch !== job.ref || project.repo !== job.project.repo) {
+        return sendJson(res, 409, { error: "Project configuration changed or is disabled" });
+      }
+      if (!state.queue.includes(job) || job.status !== "pending_approval") return sendJson(res, 409, { error: "Job was replaced; refresh the queue" });
+      job.project = project;
+      job.status = "queued";
+      job.error = "";
+      refreshJobSummary(job);
+      persistQueue();
+      void processQueue().catch(error => console.error("Queue stopped:", error.message));
+      return sendJson(res, 200, { job: summarizeJob(job) });
+    }
+
+    const cancelMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/cancel$/);
+    if (req.method === "POST" && cancelMatch) {
+      if (!requireAuth(req, res)) return;
+      const id = decodeURIComponent(cancelMatch[1]);
+      const index = state.queue.findIndex(job => job.id === id);
+      if (index >= 0) {
+        const [job] = state.queue.splice(index, 1);
+        job.status = "cancelled";
+        job.finishedAt = new Date().toISOString();
+        refreshJobSummary(job);
+      } else if (state.activeJob?.id === id && state.activeJob.controller) {
+        state.activeJob.controller.abort();
+        refreshJobSummary(state.activeJob);
+      } else {
+        return sendJson(res, 409, { error: "งานนี้ผ่านขั้นตอนที่ยกเลิกได้แล้ว" });
+      }
+      persistQueue();
+      return sendJson(res, 200, { ok: true });
+    }
+
     const logMatch = url.pathname.match(/^\/api\/jobs\/([^/]+)\/log$/);
     if (req.method === "GET" && logMatch) {
       if (!requireAuth(req, res)) return;
@@ -1059,7 +1517,7 @@ async function router(req, res) {
 
     sendJson(res, 404, { error: "not found" });
   } catch (error) {
-    sendJson(res, 500, { error: error.message });
+    sendJson(res, error.statusCode || 500, { error: error.message });
   }
 }
 
@@ -1067,6 +1525,9 @@ async function main() {
   await fsp.mkdir(path.join(env.dataDir, "logs"), { recursive: true });
   await fsp.mkdir(path.join(env.dataDir, "repos"), { recursive: true });
 
+  restoreQueue();
+  scheduleCronTimer();
+  void processQueue().catch(error => console.error("Queue stopped:", error.message));
   const server = http.createServer(router);
   server.listen(env.port, env.host, () => {
     console.log(`Deploy System listening on http://${env.host}:${env.port}`);

@@ -1,6 +1,6 @@
 FROM node:20-alpine
 
-RUN apk add --no-cache bash curl docker-cli git openssh-client
+RUN apk add --no-cache bash curl docker-cli docker-cli-buildx git openssh-client
 
 WORKDIR /app
 

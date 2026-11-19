@@ -1,0 +1,121 @@
+Server recovery — 2026-11-12
+Final HTTPS check: 2026-11-12 21:36 Asia/Bangkok
+
+Result: all 83 requested domains returned HTTP responses; no timeout, HTTP 000, or 5xx.
+HTTP status counts: {"200":75,"401":1,"403":1,"404":6}
+All 91 Swarm services had 1/1 replicas; manager and both workers Ready/Active.
+
+Priority Deedclub services: all five run on DockerSwarmWorker2-NEW using host-published ports.
+Verified: deedclub and www / 200; deedclub-staff / 200; staff backend /auth 401 (requires credentials); QR /staff/login and /healthz 200; QR backend /health 200.
+Nginx targets: worker2 192.168.1.8, ports 8901, 8902, 3001, 5174, 8175.
+22 temporarily paused worker1 services restored to their saved replica counts on the original node; persistent volumes were not moved.
+
+Worker1 disk: 73% used, about 66 GiB available after restoring the original ext4 reserved-block count (2673749).
+Worker2 disk: 38% used, about 152 GiB available.
+Cleanup removed unused Docker images older than seven days and three dead containers with missing snapshots and no mounts. No volume prune or database migration was run.
+The 3.3 GB original container log was NOT cleared. Its interrupted .gz.partial backup is incomplete and must not be treated as a backup.
+Temporary containerd startup timeout override removed after recovery.
+
+Disk guard: manager user crontab, 00:00 / 08:00 / 16:00 Asia/Bangkok.
+Threshold: root >=85% used OR available <15 GiB. Cleans unused build cache and unused images older than seven days, preserves container-referenced images and volumes; logs to syslog tag worker-disk-guard.
+Both worker live check-only runs and threshold/invalid-input tests passed.
+
+Observed failure chain: worker1 accumulated Docker image cache and ran out of ordinary-user space; worker2 had virtual-disk sda I/O errors and 180-second SCSI timeouts despite free disk space; unresponsive workers left tasks/IP allocations stale and ingress exhausted. The provider-side cause of the I/O timeouts is not proven. No new sda I/O errors were found in the checked post-reboot logs.
+
+Additional SPP issue: old production startup guard did not recognize already-applied migration records 15–17; required migrations and required columns were intact.
+Hotfix extends the existing exact version/name/checksum allow-list only. Original application image and business code retained. Database was checked read-only, never migrated or downgraded.
+Tests passed: live production schema readiness; changed known checksum, changed extension name, unknown migration, pending migration, missing required column all remain rejected.
+Published with user permission: ghcr.io/system-you/spp-backend:prod-schema-compat-20261112
+Verified registry digest: sha256:cf3206594361767a1c000ede48daf5a31a2cdcd0534191fa23e59c08997f170e
+Source hotfix artifact: data/spp-schema-compat/migrations.js; verification: data/spp-schema-compat/verify.mjs. Merge the compatibility change into the production source before the next source-based SPP deploy.
+
+Server backups and restore metadata: /home/tidcadmin/swarm-incident-20261112-201441 (restricted permissions).
+Nginx backups: target site files ending .bak-20261112-211150-worker2-recovery; earlier worker1-routing backups retained.
+MinIO host publishing remains on manager at 9005/9006. No application data or credentials are in this report.
+
+Verification limits: read-only HTTP and health checks; authenticated orders, booking, payments and end-to-end user transactions were not exercised.
+
+Domain results:
+aerob.appsystemyou.com => 200 (523 ms)
+aero-b-backend.appsystemyou.com => 404 (181 ms)
+aero-b-backoffice.appsystemyou.com => 200 (378 ms)
+api-aerob.appsystemyou.com => 200 (240 ms)
+apichartfarm.appsystemyou.com => 200 (650 ms)
+api-entech-products.appsystemyou.com => 200 (222 ms)
+api-kpi-pxgroup.appsystemyou.com => 404 (279 ms)
+api-option-bangsaen.appsystemyou.com => 200 (291 ms)
+api-u-apichart-farm.appsystemyou.com => 200 (382 ms)
+bbbattery-ai-backoffice.appsystemyou.com => 200 (554 ms)
+bbbattery-backend.appsystemyou.com => 200 (432 ms)
+bbbattery-backoffice.appsystemyou.com => 200 (445 ms)
+console.appsystemyou.com => 200 (346 ms)
+crane-service-api.appsystemyou.com => 200 (418 ms)
+crane-service-api-uat.appsystemyou.com => 200 (470 ms)
+crane-service.appsystemyou.com => 200 (897 ms)
+deedclub.appsystemyou.com => 200 (282 ms)
+deedclub-staff.appsystemyou.com => 200 (302 ms)
+deedclub-staff-backend.appsystemyou.com => 401 (279 ms)
+encotech.appsystemyou.com => 200 (321 ms)
+encotech-backend.appsystemyou.com => 200 (314 ms)
+encotech-backend-uat.appsystemyou.com => 200 (234 ms)
+encotech-back-office.appsystemyou.com => 200 (247 ms)
+encotech-backoffice.appsystemyou.com => 200 (241 ms)
+encotech-back-office-uat.appsystemyou.com => 200 (281 ms)
+encotech-backoffice-uat.appsystemyou.com => 200 (354 ms)
+entech-products.appsystemyou.com => 200 (649 ms)
+files.appsystemyou.com => 403 (325 ms)
+foodorder-backoffice.appsystemyou.com => 200 (366 ms)
+foodorder-backofficeuat.appsystemyou.com => 200 (382 ms)
+inter-spray-backoffice.appsystemyou.com => 200 (625 ms)
+inter-spray-backoffice-uat.appsystemyou.com => 200 (630 ms)
+intouch.appsystemyou.com => 200 (620 ms)
+intouch-backend.appsystemyou.com => 200 (431 ms)
+intouch-backend-uat.appsystemyou.com => 200 (387 ms)
+intouch-supplier.appsystemyou.com => 200 (689 ms)
+intouch-supplier-uat.appsystemyou.com => 200 (564 ms)
+jbkcrane.appsystemyou.com => 200 (376 ms)
+jbkcrane-uat.appsystemyou.com => 200 (544 ms)
+king-nut-backend.appsystemyou.com => 200 (328 ms)
+king-nut-backend-uat.appsystemyou.com => 200 (326 ms)
+king-nut-backoffice.appsystemyou.com => 200 (479 ms)
+king-nut-backoffice-uat.appsystemyou.com => 200 (510 ms)
+kpi-pxgroup.appsystemyou.com => 200 (349 ms)
+ngn-network.appsystemyou.com => 200 (205 ms)
+ngn-network-backend.appsystemyou.com => 200 (235 ms)
+ngn-network-backend-uat.appsystemyou.com => 200 (198 ms)
+ngn-network-uat.appsystemyou.com => 200 (265 ms)
+option-bangsaen.appsystemyou.com => 200 (509 ms)
+ownlyyou.appsystemyou.com => 200 (447 ms)
+ownlyyou-backend.appsystemyou.com => 200 (196 ms)
+pbjoborder-api.appsystemyou.com => 404 (255 ms)
+pbpos-all-thailand-backend.appsystemyou.com => 200 (302 ms)
+pbpos-all-thailand-backoffice.appsystemyou.com => 200 (307 ms)
+pbpos-backend.appsystemyou.com => 200 (328 ms)
+pbpos-backoffice.appsystemyou.com => 200 (343 ms)
+pbpos-backofficeuat.appsystemyou.com => 200 (363 ms)
+pbposuat-backend.appsystemyou.com => 200 (394 ms)
+qrcodedeedclub.appsystemyou.com => 200 (822 ms)
+qrcodedeedclub-backend.appsystemyou.com => 404 (410 ms)
+qrcodedeedclub-backend-uat.appsystemyou.com => 404 (386 ms)
+qrcodedeedclub-uat.appsystemyou.com => 200 (870 ms)
+samuiice-backend.appsystemyou.com => 200 (418 ms)
+samuiice-backend-uat.appsystemyou.com => 200 (363 ms)
+samuiice-backoffice.appsystemyou.com => 200 (401 ms)
+samuiice-backoffice-uat.appsystemyou.com => 200 (373 ms)
+samuiice-vansale.appsystemyou.com => 200 (421 ms)
+samuiice-vansale-uat.appsystemyou.com => 200 (398 ms)
+spp.appsystemyou.com => 200 (399 ms)
+spp-backend.appsystemyou.com => 200 (363 ms)
+spp-backend-uat.appsystemyou.com => 200 (373 ms)
+spp-uat.appsystemyou.com => 200 (312 ms)
+suratip.appsystemyou.com => 200 (735 ms)
+suratip-backend.appsystemyou.com => 404 (327 ms)
+suratip-backoffice.appsystemyou.com => 200 (331 ms)
+system-you-solution.appsystemyou.com => 200 (625 ms)
+thunderbee-backend.appsystemyou.com => 200 (320 ms)
+thunderbee-backend-new.appsystemyou.com => 200 (338 ms)
+thunderbee-backend-uat.appsystemyou.com => 200 (321 ms)
+thunderbee-backoffice.appsystemyou.com => 200 (362 ms)
+thunderbee-backoffice-uat.appsystemyou.com => 200 (355 ms)
+usl-backoffice.appsystemyou.com => 200 (335 ms)
+www.deedclub.appsystemyou.com => 200 (347 ms)

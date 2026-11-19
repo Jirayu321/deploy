@@ -1,0 +1,29 @@
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE}
+    ports:
+      - target: 3090
+        published: 3192
+        protocol: tcp
+        mode: ingress
+    env_file:
+      - /home/deploy/deploy/env/aero-b-frontend-prod.env
+    environment:
+      ORDER_STATUS_NOTIFY_KEY_FILE: /run/secrets/order-status-notify-key
+    secrets:
+      - source: aero-b-order-status-notify-key
+        target: order-status-notify-key
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == DockerSwarmWorker1-NEW
+      update_config:
+        order: start-first
+        failure_action: rollback
+      restart_policy:
+        condition: any
+
+secrets:
+  aero-b-order-status-notify-key:
+    external: true
