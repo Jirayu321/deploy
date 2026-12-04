@@ -649,6 +649,23 @@ async function runDeploy(job) {
       timeoutMs: 20 * 60 * 1000,
       operation: "Docker build"
     });
+    const kingNutOrderViewDatabase = {
+      "kingnut-backoffice-uat": "32KING_NUT_2025_UAT",
+      "kingnut-backoffice-prod": "32KING_NUT_2025",
+    }[job.project.id];
+    if (kingNutOrderViewDatabase) {
+      const migrationScript = "scripts/migrate-order-line-option-label.cjs";
+      if (fs.existsSync(path.join(contextDir, migrationScript))) {
+        await runStep("docker", ["run", "--rm", "--entrypoint", "node", job.imageTag,
+          migrationScript, kingNutOrderViewDatabase], {
+          log, timeoutMs: 60_000, operation: "Migrate KingNUT order option view"
+        });
+      } else if (fs.existsSync(path.join(contextDir, "migrations/20261204_order_line_option_label_collation.sql"))) {
+        throw new Error("KingNUT order option migration is missing its runner script");
+      } else {
+        writeLog(log, "This KingNUT source predates the order option migration");
+      }
+    }
     await runStep("docker", ["push", job.imageTag], { log, timeoutMs: 10 * 60 * 1000, operation: "Docker image push" });
 
     signal.throwIfAborted();
